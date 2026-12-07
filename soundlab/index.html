@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>声景视觉实验室 · 洛天的小窝</title>
+  <meta name="description" content="纯前端 WebAudio 声景视觉实验室：支持 3D 音频山脉、星环粒子流体、多模式全息波形频谱瀑布，内置多风格合成器、本地音乐与麦克风实时交互。">
+  <link rel="icon" href="/img/core/fav.ico">
+  <link rel="stylesheet" href="./style.css?v=2">
+</head>
+<body>
+  <!-- 主渲染画布 -->
+  <canvas id="stage-canvas"></canvas>
+
+  <!-- 拖拽音频提示遮罩 -->
+  <div id="drop-overlay" class="drop-overlay hidden">
+    <div class="drop-box">
+      <div class="drop-icon">🎵</div>
+      <p>松开即可加载音频并启动实时可视化</p>
+      <span>支持 MP3 / WAV / FLAC / OGG · 全程本地浏览器解析，不上传服务器</span>
+    </div>
+  </div>
+
+  <!-- 首次进入唤醒引导（遵守浏览器 AudioContext 手势策略） -->
+  <div id="start-overlay" class="start-overlay">
+    <div class="start-card glass">
+      <div class="start-badge">WEB AUDIO · REALTIME DSP · 60 FPS</div>
+      <h1>声景视觉实验室</h1>
+      <p class="start-desc">
+        3D 音频山脉 · 星环粒子流体 · 全息波形频谱瀑布<br>
+        内置实时合成器引擎，亦支持拖拽本地音乐或开启麦克风声控。
+      </p>
+      <div class="start-actions">
+        <button type="button" id="btn-launch-synth" class="btn-primary-glow">
+          <span>▶ 唤醒内置合成器开演</span>
+        </button>
+        <button type="button" id="btn-launch-file" class="btn-ghost">
+          <span>📁 选择本地音乐</span>
+        </button>
+        <button type="button" id="btn-launch-mic" class="btn-ghost">
+          <span>🎙 麦克风实时收音</span>
+        </button>
+      </div>
+      <div class="start-footer">
+        <a href="/">← 返回洛天的小窝</a>
+        <span>纯前端 0 后端负载 · 推荐佩戴耳机体验</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶部 HUD -->
+  <header class="hud-top" id="hud-top">
+    <div class="hud-brand glass">
+      <div class="beat-led" id="beat-led"></div>
+      <div class="brand-info">
+        <div class="brand-title">SOUNDSCAPE <span>LAB</span></div>
+        <div class="telemetry-row">
+          <span class="tel-item">PEAK <b id="tel-freq" class="tel-val tel-hz">0</b> Hz</span>
+          <span class="tel-item">LVL <b id="tel-db" class="tel-val tel-db">-∞</b> dB</span>
+          <span class="tel-item"><b id="tel-fps" class="tel-val tel-fps">60</b> FPS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 视觉引擎切换胶囊（桌面端绝对居中锁定，永不跳动） -->
+    <nav class="mode-tabs glass" id="mode-tabs">
+      <button type="button" class="mode-tab active" data-mode="terrain">
+        <span class="tab-key">1</span> 3D 音频山脉
+      </button>
+      <button type="button" class="mode-tab" data-mode="orbital">
+        <span class="tab-key">2</span> 星环粒子流体
+      </button>
+      <button type="button" class="mode-tab" data-mode="waterfall">
+        <span class="tab-key">3</span> 全息波形频谱
+      </button>
+    </nav>
+
+    <div class="hud-actions">
+      <a href="/" class="hud-btn glass" title="返回博客主页">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        <span>返回小窝</span>
+      </a>
+      <button type="button" id="btn-zen" class="hud-btn glass" title="纯享隐藏界面 (H)">
+        <span>纯享 (H)</span>
+      </button>
+      <button type="button" id="btn-fullscreen" class="hud-btn glass" title="全屏 (F)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 隐藏 UI 后的极简恢复提示 -->
+  <button type="button" id="btn-exit-zen" class="zen-restore glass hidden">按 H 或点击恢复控制面板</button>
+
+  <!-- 全息波形频谱显示样式切换栏（仅在模式 3 显示） -->
+  <div id="spectrum-style-bar" class="spectrum-style-bar glass hidden">
+    <span class="style-bar-label">频谱样式 (V)</span>
+    <div class="style-pills" id="spectrum-style-pills">
+      <button type="button" class="style-pill active" data-style="wave">平滑波形</button>
+      <button type="button" class="style-pill" data-style="step">阶梯</button>
+      <button type="button" class="style-pill" data-style="segments">段落柱</button>
+      <button type="button" class="style-pill" data-style="mirror">对称声纹</button>
+    </div>
+  </div>
+
+  <!-- 底部控制台 -->
+  <footer class="control-dock glass" id="control-dock">
+    <!-- 音源切换 -->
+    <div class="dock-section source-section">
+      <div class="source-pills">
+        <button type="button" class="src-btn active" data-source="synth">🎛 合成器</button>
+        <button type="button" class="src-btn" data-source="file">🎵 本地音乐</button>
+        <button type="button" class="src-btn" data-source="mic">🎙 麦克风</button>
+      </div>
+      <input type="file" id="audio-file-input" accept="audio/*" class="hidden">
+
+      <!-- 合成器曲风选择 -->
+      <div class="sub-controls" id="synth-sub">
+        <select id="synth-preset" class="glass-select" title="合成器声景预设">
+          <option value="synthwave">Cyber Synthwave · 112 BPM</option>
+          <option value="pulse">Neon Pulse EDM · 128 BPM</option>
+          <option value="ambient">Starlight Ambient · 82 BPM</option>
+        </select>
+        <button type="button" id="btn-play-toggle" class="circle-play" title="播放 / 暂停 (Space)">❚❚</button>
+      </div>
+
+      <!-- 本地文件播放器 -->
+      <div class="sub-controls hidden" id="file-sub">
+        <button type="button" id="btn-pick-file" class="mini-btn">换歌</button>
+        <button type="button" id="btn-file-play" class="circle-play">▶</button>
+        <div class="track-wrap">
+          <div class="track-name" id="track-name">拖拽音频到画面或点击选歌</div>
+          <input type="range" id="track-seek" min="0" max="100" value="0" step="0.1">
+        </div>
+      </div>
+
+      <!-- 麦克风状态 -->
+      <div class="sub-controls hidden" id="mic-sub">
+        <span class="mic-status" id="mic-status">等待授权麦克风…</span>
+        <button type="button" id="btn-mic-toggle" class="mini-btn">重启收音</button>
+      </div>
+    </div>
+
+    <!-- 实时 DSP & 视觉参数 -->
+    <div class="dock-section knobs-section">
+      <label class="knob-item" id="knob-bpm-wrap">
+        <span>BPM <b id="val-bpm">112</b></span>
+        <input type="range" id="ctrl-bpm" min="65" max="155" value="112">
+      </label>
+      <label class="knob-item">
+        <span>滤波器 <b id="val-cutoff">4.2k</b></span>
+        <input type="range" id="ctrl-cutoff" min="250" max="12000" step="50" value="4200">
+      </label>
+      <label class="knob-item">
+        <span>灵敏度 <b id="val-gain">1.3x</b></span>
+        <input type="range" id="ctrl-gain" min="0.5" max="2.6" step="0.05" value="1.3">
+      </label>
+      <label class="knob-item">
+        <span>音量 <b id="val-vol">65%</b></span>
+        <input type="range" id="ctrl-vol" min="0" max="100" value="65">
+      </label>
+    </div>
+
+    <!-- 色彩主题 -->
+    <div class="dock-section palette-section">
+      <div class="palette-dots" id="palette-dots" title="切换配色方案">
+        <button type="button" class="pal-dot active" data-palette="cyber" style="background:linear-gradient(135deg,#38bdf8,#c084fc)" title="赛博青紫"></button>
+        <button type="button" class="pal-dot" data-palette="sunset" style="background:linear-gradient(135deg,#fb7185,#facc15)" title="落日霓虹"></button>
+        <button type="button" class="pal-dot" data-palette="matrix" style="background:linear-gradient(135deg,#2dd4bf,#34d399)" title="量子翡翠"></button>
+        <button type="button" class="pal-dot" data-palette="plasma" style="background:linear-gradient(135deg,#f97316,#ec4899)" title="炽焰等离子"></button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./script.js?v=2"></script>
+</body>
+</html>
