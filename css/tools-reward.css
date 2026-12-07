@@ -1,0 +1,419 @@
+/* ==========================================================================
+   洛天的小窝 — 工具页打赏窗口 / 轻提示 / 站点统计样式
+   无需修改 Butterfly 主题源文件，通过 _config.butterfly.yml inject.head 引入
+   ========================================================================== */
+
+/* ---------- 1. 工具页底部支持横幅 ---------- */
+.lt-tool-support-bar {
+    margin-top: 28px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(73, 177, 245, 0.25);
+    box-shadow: 0 6px 18px -6px rgba(73, 177, 245, 0.16);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+html[data-theme="dark"] .lt-tool-support-bar {
+    background: rgba(32, 34, 40, 0.78);
+    border-color: rgba(73, 177, 245, 0.22);
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+}
+
+.lt-tool-support-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.lt-tool-support-text {
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: #34495e;
+    margin: 0;
+}
+
+html[data-theme="dark"] .lt-tool-support-text {
+    color: #d8dee9;
+}
+
+.lt-tool-support-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: #7f8c8d;
+}
+
+html[data-theme="dark"] .lt-tool-support-stats {
+    color: #9aa5b1;
+}
+
+.lt-tool-support-stats .lt-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.lt-tool-support-stats .lt-stat-val {
+    font-weight: 600;
+    color: #49b1f5;
+}
+
+.lt-tool-support-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.lt-btn-reward,
+.lt-btn-afdian {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    text-decoration: none !important;
+    transition: transform 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    line-height: 1.2;
+}
+
+.lt-btn-reward {
+    background: linear-gradient(135deg, #ff7e5f 0%, #ff5e62 100%);
+    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(255, 94, 98, 0.28);
+}
+
+.lt-btn-reward:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(255, 94, 98, 0.38);
+}
+
+.lt-btn-afdian {
+    background: linear-gradient(135deg, #946ce6 0%, #734bd1 100%);
+    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(148, 108, 230, 0.28);
+}
+
+.lt-btn-afdian:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(148, 108, 230, 0.4);
+}
+
+/* ---------- 2. 打赏模态弹窗 ---------- */
+.lt-reward-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.lt-reward-backdrop.lt-open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.lt-reward-modal {
+    width: 100%;
+    max-width: 460px;
+    border-radius: 16px;
+    background: #ffffff;
+    color: #2c3e50;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    padding: 24px 24px 20px;
+    position: relative;
+    transform: translateY(10px) scale(0.97);
+    transition: transform 0.22s ease;
+    box-sizing: border-box;
+}
+
+.lt-reward-backdrop.lt-open .lt-reward-modal {
+    transform: translateY(0) scale(1);
+}
+
+html[data-theme="dark"] .lt-reward-modal {
+    background: #1f2229;
+    color: #e5e9f0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.lt-reward-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(148, 163, 184, 0.16);
+    color: #64748b;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.lt-reward-close:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+.lt-reward-title {
+    margin: 0 0 6px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.lt-reward-subtitle {
+    margin: 0 0 18px;
+    font-size: 0.86rem;
+    color: #64748b;
+    text-align: center;
+    line-height: 1.5;
+}
+
+html[data-theme="dark"] .lt-reward-subtitle {
+    color: #94a3b8;
+}
+
+.lt-reward-qrs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.lt-qr-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+html[data-theme="dark"] .lt-qr-card {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.lt-qr-card img {
+    width: 156px;
+    height: 156px;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #fff;
+    padding: 4px;
+    box-sizing: border-box;
+    margin: 0 !important;
+}
+
+.lt-qr-label {
+    margin-top: 8px;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.lt-qr-label.wechat {
+    color: #07c160;
+}
+
+.lt-qr-label.alipay {
+    color: #1677ff;
+}
+
+.lt-modal-afdian-wrap {
+    margin-top: 4px;
+    padding-top: 14px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.lt-modal-afdian-btn {
+    width: 100%;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+}
+
+.lt-reward-note {
+    margin: 12px 0 0;
+    font-size: 0.78rem;
+    color: #94a3b8;
+    text-align: center;
+}
+
+/* ---------- 3. 连续成功 3 次后的非阻塞悬浮轻提示 ---------- */
+.lt-reward-toast {
+    position: fixed;
+    top: 76px;
+    right: 20px;
+    z-index: 99990;
+    width: 310px;
+    max-width: calc(100vw - 24px);
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(73, 177, 245, 0.32);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+    color: #2c3e50;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    opacity: 0;
+    transform: translateX(24px);
+    pointer-events: none;
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    box-sizing: border-box;
+}
+
+.lt-reward-toast.lt-show {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+}
+
+html[data-theme="dark"] .lt-reward-toast {
+    background: rgba(30, 33, 40, 0.94);
+    border-color: rgba(73, 177, 245, 0.28);
+    color: #e5e9f0;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.lt-toast-icon {
+    font-size: 1.25rem;
+    line-height: 1.2;
+    flex-shrink: 0;
+}
+
+.lt-toast-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.lt-toast-msg {
+    margin: 0 0 8px;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.lt-toast-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.lt-toast-cta {
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, #ff7e5f 0%, #ff5e62 100%);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.18s ease;
+}
+
+.lt-toast-cta:hover {
+    opacity: 0.9;
+}
+
+.lt-toast-dismiss {
+    padding: 4px 8px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.lt-toast-dismiss:hover {
+    color: #64748b;
+}
+
+.lt-toast-close {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.lt-toast-close:hover {
+    color: #ef4444;
+}
+
+/* ---------- 4. 移动端适配 ---------- */
+@media screen and (max-width: 768px) {
+    .lt-tool-support-bar {
+        padding: 14px;
+    }
+
+    .lt-tool-support-actions {
+        width: 100%;
+    }
+
+    .lt-btn-reward,
+    .lt-btn-afdian {
+        flex: 1 1 auto;
+    }
+
+    .lt-reward-qrs {
+        gap: 10px;
+    }
+
+    .lt-qr-card img {
+        width: 132px;
+        height: 132px;
+    }
+
+    .lt-reward-toast {
+        top: 66px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        transform: translateY(-12px);
+    }
+
+    .lt-reward-toast.lt-show {
+        transform: translateY(0);
+    }
+}
