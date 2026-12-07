@@ -86,6 +86,29 @@ class Live2DChat {
 
     // 初始化聊天窗口 UI，注入必要的 DOM 结构和事件监听
     initUI() {
+        // 当用户 24 小时内关闭过看板娘（localStorage.waifu-display 生效）时，
+        // waifu-tips.js 会延迟创建 #waifu，直到用户点击 #waifu-toggle 才插入 DOM。
+        // 若此时 #waifu 尚不存在，自动监听等待其出现后再挂载，彻底避免空指针报错。
+        const waifuEl = document.getElementById("waifu");
+        if (!waifuEl) {
+            if (!this._waifuObserver && document.body) {
+                this._waifuObserver = new MutationObserver(() => {
+                    if (document.getElementById("waifu")) {
+                        this._waifuObserver.disconnect();
+                        this._waifuObserver = null;
+                        this.initUI();
+                    }
+                });
+                this._waifuObserver.observe(document.body, { childList: true });
+            }
+            return;
+        }
+        if (document.getElementById("waifu-chat-box")) {
+            this.chatBox = document.getElementById("waifu-chat-box");
+            this.chatHistoryDOM = document.getElementById("waifu-chat-history");
+            this.chatInput = document.getElementById("waifu-chat-input");
+            return;
+        }
         // SVG 图标定义，内嵌方式避免额外请求，提升性能
         const svgTrash = '<svg viewBox="0 0 448 512"><path d="M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z"/></svg>';
         const svgExpand = '<svg viewBox="0 0 448 512"><path d="M32 32C14.3 32 0 46.3 0 64v96c0 17.7 14.3 32 32 32s32-14.3 32-32V96h64c17.7 0 32-14.3 32-32s-14.3-32-32-32H32zM64 352c0-17.7-14.3-32-32-32s-32 14.3-32 32v96c0 17.7 14.3 32 32 32h96c17.7 0 32-14.3 32-32s-14.3-32-32-32H64v-64zM320 32c-17.7 0-32 14.3-32 32s14.3 32 32 32h64v64c0 17.7 14.3 32 32 32s32-14.3 32-32V64c0-17.7-14.3-32-32-32H320zM448 352c0-17.7-14.3-32-32-32s-32 14.3-32 32v64h-64c-17.7 0-32 14.3-32 32s14.3 32 32 32h96c17.7 0 32-14.3 32-32V352z"/></svg>';
@@ -108,8 +131,8 @@ class Live2DChat {
                 </div>
             </div>
         `;
-        // 确保目标容器存在后再注入，避免潜在的 DOM 错误
-        document.getElementById("waifu").insertAdjacentHTML("beforeend", chatBoxHTML);
+        // 挂载到已确认存在的 #waifu 容器中
+        waifuEl.insertAdjacentHTML("beforeend", chatBoxHTML);
         // 获取必要的 DOM 元素引用
         this.chatBox = document.getElementById("waifu-chat-box");
         this.chatHistoryDOM = document.getElementById("waifu-chat-history");
@@ -490,6 +513,9 @@ class Live2DChat {
 
     // 切换聊天窗口显示状态，首次打开时渲染历史并显示欢迎消息，防止 JSON 未加载完用户就点击按钮导致的异常情况
     toggle() {
+        if (!this.chatBox && document.getElementById("waifu")) {
+            this.initUI();
+        }
         if (!this.chatBox) {
             this.showMessage("正在建立神经链接，请稍后再试...", 3000, 10);
             return;
