@@ -18,10 +18,21 @@
   // === DOM 引用 ===
   const startOverlay = document.getElementById('start-overlay');
   const dropOverlay = document.getElementById('drop-overlay');
-  const hudTop = document.getElementById('hud-top');
+  const hudTopWrap = document.getElementById('hud-top-wrap');
   const controlDock = document.getElementById('control-dock');
+  const mobileDockBar = document.getElementById('mobile-dock-bar');
+  const mixerBackdrop = document.getElementById('mixer-backdrop');
   const spectrumStyleBar = document.getElementById('spectrum-style-bar');
   const btnExitZen = document.getElementById('btn-exit-zen');
+
+  const waterfallSplitter = document.getElementById('waterfall-splitter');
+  const splitterRatioBadge = document.getElementById('splitter-ratio-badge');
+
+  const btnMobilePlay = document.getElementById('btn-mobile-play');
+  const btnMobileMixer = document.getElementById('btn-mobile-mixer');
+  const btnMixerClose = document.getElementById('btn-mixer-close');
+  const mobileSourceTag = document.getElementById('mobile-source-tag');
+  const mobileStatusText = document.getElementById('mobile-status-text');
 
   const beatLed = document.getElementById('beat-led');
   const telFreq = document.getElementById('tel-freq');
@@ -56,6 +67,26 @@
   };
 
   const SPECTRUM_STYLES = ['wave', 'step', 'segments', 'mirror'];
+  const SPLIT_STORAGE_KEY = 'soundlab_waterfall_split_ratio';
+  const DEFAULT_SPLIT_RATIO = 0.40;
+  const MIN_SPLIT_RATIO = 0.15;
+  const MAX_SPLIT_RATIO = 0.85;
+
+  function loadSavedSplitRatio() {
+    try {
+      const raw = parseFloat(localStorage.getItem(SPLIT_STORAGE_KEY));
+      if (Number.isFinite(raw)) {
+        return Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, raw));
+      }
+    } catch (_) {}
+    return DEFAULT_SPLIT_RATIO;
+  }
+
+  function saveSplitRatio(val) {
+    try {
+      localStorage.setItem(SPLIT_STORAGE_KEY, val.toFixed(4));
+    } catch (_) {}
+  }
 
   const state = {
     mode: 'terrain',         // terrain | orbital | waterfall
@@ -63,6 +94,9 @@
     source: 'synth',         // synth | file | mic
     paletteKey: 'cyber',
     zen: false,
+    mixerOpen: false,
+    splitRatio: loadSavedSplitRatio(),
+    draggingSplit: false,
     gain: 1.3,
     bpm: 112,
     cutoff: 4200,
@@ -81,7 +115,7 @@
   let analyser = null;
   let freqData = null;
   let timeData = null;
-  let envFreq = null; // 60fps 快速响应攻防包络数组（快攻 + 顺滑衰减）
+  let envFreq = null;
 
   let synthTimer = null;
   let synthStep = 0;
@@ -95,7 +129,11 @@
   let H = window.innerHeight;
   let DPR = Math.min(window.devicePixelRatio || 1, 2);
 
-  // 1. 3D 音频山脉缓冲（精简为 28 行 × 44 列 + 强平滑，观感舒展大气不杂乱）
+  function isMobileLayout() {
+    return window.innerWidth <= 1024;
+  }
+
+  // 1. 3D 音频山脉缓冲
   const TERRAIN_ROWS = 28;
   const TERRAIN_COLS = 44;
   const terrainHistory = Array.from({ length: TERRAIN_ROWS }, () => new Float32Array(TERRAIN_COLS));
@@ -111,7 +149,7 @@
   const segPeaks = new Float32Array(SEG_COLS);
 
   // 3. 星环粒子流场
-  const PARTICLE_COUNT = 1100;
+  const PARTICLE_COUNT = window.innerWidth <= 768 ? 650 : 1100;
   const particles = [];
   const RING_BARS = 120;
   const ringRaw = new Float32Array(RING_BARS);
@@ -131,6 +169,74 @@
     }
   }
 
+  // 同步移动端极简底栏状态
+  function syncMobileDockStatus() {
+    if (state.source === 'synth') {
+      mobileSourceTag.textContent = '合成器';
+      const opt = synthPresetEl.options[synthPresetEl.selectedIndex];
+      mobileStatusText.textContent = opt ? opt.textContent.split('·')[0].trim() : 'Cyber Synthwave';
+      btnMobilePlay.textContent = state.synthPlaying ? '❚❚' : '▶';
+    } else if (state.source === 'file') {
+      mobileSourceTag.textContent = '本地音乐';
+      mobileStatusText.textContent = trackNameEl.textContent || '未选择音频';
+      btnMobilePlay.textContent = (audioEl && !audioEl.paused) ? '❚❚' : '▶';
+    } else {
+      mobileSourceTag.textContent = '麦克风';
+      mobileStatusText.textContent = micStatusEl.textContent || '麦克风收音';
+      btnMobilePlay.textContent = micStream ? '❚❚' : '🎙';
+    }
+  }
+
+  function setMixerOpen(open) {
+    state.mixerOpen = Boolean(open) && isMobileLayout();
+    controlDock.classList.toggle('mobile-open', state.mixerOpen);
+    mixerBackdrop.classList.toggle('hidden', !state.mixerOpen);
+    btnMobileMixer.classList.toggle('active', state.mixerOpen);
+  }
+
+  // 计算全息波形频谱的安全上下边界与分界线 Y（兼容桌面/移动端/纯享模式）
+  function getWaterfallBounds() {
+    let topPad = 24;
+    let bottomBound = H - 24;
+
+    if (!state.zen) {
+      const topRect = hudTopWrap.getBoundingClientRect();
+      if (topRect.bottom > 0) {
+        topPad = Math.ceil(topRect.bottom) + 10;
+      } else {
+        topPad = isMobileLayout() ? 132 : 114;
+      }
+
+      const dockEl = isMobileLayout() ? mobileDockBar : controlDock;
+      const dockRect = dockEl.getBoundingClientRect();
+      if (dockRect.top > topPad + 80) {
+        bottomBound = Math.floor(dockRect.top) - 10;
+      }
+    }
+
+    if (bottomBound - topPad < 140) {
+      topPad = Math.min(topPad, H * 0.25);
+      bottomBound = Math.max(bottomBound, H * 0.85);
+    }
+
+    const usableH = Math.max(120, bottomBound - topPad);
+    const splitY = Math.round(topPad + usableH * state.splitRatio);
+    return { topPad, bottomBound, usableH, splitY };
+  }
+
+  function syncSplitterPosition() {
+    if (state.mode !== 'waterfall') {
+      waterfallSplitter.classList.add('hidden');
+      return;
+    }
+    waterfallSplitter.classList.remove('hidden');
+    const { splitY } = getWaterfallBounds();
+    waterfallSplitter.style.top = `${splitY}px`;
+    const upperPct = Math.round(state.splitRatio * 100);
+    const lowerPct = 100 - upperPct;
+    splitterRatioBadge.textContent = `频谱 ${upperPct}% · 瀑布 ${lowerPct}%`;
+  }
+
   // 窗口大小变化仅调整主展示画布，绝不重置 wfCanvas 瀑布历史！
   function resize() {
     W = window.innerWidth;
@@ -140,9 +246,11 @@
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (!particles.length) initParticles();
+    if (!isMobileLayout() && state.mixerOpen) setMixerOpen(false);
+    syncSplitterPosition();
   }
 
-  // === 信号平滑工具：多遍 5 点高斯核滤波 + 二次贝塞尔平滑曲线 ===
+  // === 信号平滑工具 ===
   function smooth1D(src, dst, passes, wrap = false) {
     const n = src.length;
     const tmp = new Float32Array(n);
@@ -176,7 +284,7 @@
     c.lineTo(xs[count - 1], ys[count - 1]);
   }
 
-  // === 初始化 WebAudio 引擎（提高响应速度） ===
+  // === 初始化 WebAudio 引擎 ===
   function ensureAudio() {
     if (audioCtx) {
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -195,7 +303,6 @@
 
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 2048;
-    // 降低平滑时间常数以大幅提升音频响应速度，后续视觉层再用独立攻防包络兼顾顺滑度
     analyser.smoothingTimeConstant = 0.54;
 
     masterFilter.connect(masterGain);
@@ -294,6 +401,7 @@
       synthTimer = null;
     }
     btnPlayToggle.textContent = '▶';
+    syncMobileDockStatus();
   }
 
   function startSynth() {
@@ -301,6 +409,7 @@
     stopSynth();
     state.synthPlaying = true;
     btnPlayToggle.textContent = '❚❚';
+    syncMobileDockStatus();
 
     const stepMs = () => (60 / state.bpm / 4) * 1000;
     const tick = () => {
@@ -352,6 +461,7 @@
       });
       audioEl.addEventListener('ended', () => {
         btnFilePlay.textContent = '▶';
+        syncMobileDockStatus();
       });
     }
 
@@ -359,6 +469,7 @@
     audioEl.src = url;
     audioEl.play().then(() => {
       btnFilePlay.textContent = '❚❚';
+      syncMobileDockStatus();
     }).catch(() => {});
     trackNameEl.textContent = file.name;
     switchSourceUI('file');
@@ -374,6 +485,7 @@
       micStream.getTracks().forEach(t => t.stop());
       micStream = null;
     }
+    syncMobileDockStatus();
   }
 
   async function startMic() {
@@ -382,15 +494,17 @@
     if (audioEl) audioEl.pause();
     stopMic();
 
-    micStatusEl.textContent = '正在请求麦克风权限…';
+    micStatusEl.textContent = '请求麦克风权限…';
+    syncMobileDockStatus();
     try {
       micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       micSourceNode = audioCtx.createMediaStreamSource(micStream);
       micSourceNode.connect(analyser);
-      micStatusEl.textContent = '🎙 收音中（已防啸叫直连频谱）';
+      micStatusEl.textContent = '🎙 收音中';
     } catch (_) {
-      micStatusEl.textContent = '麦克风权限被拒绝或无可用设备';
+      micStatusEl.textContent = '无麦克风权限或设备';
     }
+    syncMobileDockStatus();
   }
 
   // === UI 状态切换 ===
@@ -401,15 +515,16 @@
     document.getElementById('file-sub').classList.toggle('hidden', src !== 'file');
     document.getElementById('mic-sub').classList.toggle('hidden', src !== 'mic');
     document.getElementById('knob-bpm-wrap').style.opacity = src === 'synth' ? '1' : '0.35';
+    syncMobileDockStatus();
   }
 
   function switchMode(mode) {
     state.mode = mode;
     document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     spectrumStyleBar.classList.toggle('hidden', mode !== 'waterfall');
-    // 仅清理展示画布，绝对不触碰 wfCanvas 离屏历史！
     ctx.fillStyle = PALETTES[state.paletteKey].bg;
     ctx.fillRect(0, 0, W, H);
+    requestAnimationFrame(syncSplitterPosition);
   }
 
   function switchSpectrumStyle(styleKey) {
@@ -423,7 +538,7 @@
     startOverlay.classList.add('fade-out');
   }
 
-  // === 高响应音频分析（快攻 + 顺滑释放包络） ===
+  // === 高响应音频分析 ===
   function analyzeAudio(dt) {
     if (!analyser || !freqData) return { peakHz: 0, db: -60, avg: 0, bass: 0, mid: 0, high: 0 };
 
@@ -431,8 +546,8 @@
     analyser.getByteTimeDomainData(timeData);
 
     const len = freqData.length;
-    const attack = 1 - Math.exp(-dt * 28);  // 极快上升沿响应
-    const release = 1 - Math.exp(-dt * 11); // 丝滑衰减不卡顿
+    const attack = 1 - Math.exp(-dt * 28);
+    const release = 1 - Math.exp(-dt * 11);
 
     let maxVal = 0, maxIdx = 0;
     let sum = 0, bassSum = 0, midSum = 0, highSum = 0;
@@ -474,13 +589,12 @@
     return { peakHz, db, avg, bass, mid, high };
   }
 
-  // === 后台持续更新瀑布历史（即使切换面板或缩放浏览器也绝不中断、不清空） ===
+  // === 后台持续更新瀑布历史 ===
   function pushWaterfallRow(pal) {
     if (!envFreq) return;
     const shiftPx = 2;
     wfCtx.drawImage(wfCanvas, 0, 0, WF_WIDTH, WF_HEIGHT - shiftPx, 0, shiftPx, WF_WIDTH, WF_HEIGHT - shiftPx);
 
-    // 采样并平滑 128 个对数频段，使瀑布纹理细腻流畅无锯齿
     for (let i = 0; i < SPEC_BINS; i++) {
       const logIdx = Math.floor(Math.pow(i / SPEC_BINS, 1.5) * 440) + 1;
       specBufA[i] = Math.min(1.2, envFreq[logIdx] * state.gain);
@@ -512,13 +626,12 @@
     }
   }
 
-  // === 视觉引擎 1：3D 音频山脉（丝滑连绵、去杂乱、动态限幅） ===
+  // === 视觉引擎 1：3D 音频山脉 ===
   const ridgeXs = new Float32Array(TERRAIN_COLS);
   const ridgeYs = new Float32Array(TERRAIN_COLS);
 
   function updateTerrainBuffer(dt) {
     if (!envFreq) return;
-    // 以高刷新 60Hz 驱动山脉推进（每 18ms 滚动一行），并做强空间+时间平滑避免杂乱毛刺
     terrainScrollAccum += dt;
     const step = 0.018;
     while (terrainScrollAccum >= step) {
@@ -526,18 +639,14 @@
 
       for (let c = 0; c < TERRAIN_COLS; c++) {
         const norm = Math.abs(c - (TERRAIN_COLS - 1) / 2) / ((TERRAIN_COLS - 1) / 2);
-        // 温和压缩频谱动态范围，防止大音量歌曲导致山峰过高重叠遮挡
         const bin = Math.floor(Math.pow(norm, 1.35) * 180) + 2;
         const raw = Math.tanh(envFreq[bin] * state.gain * 1.15);
-        // 清晰的中央低谷廊道 + 两侧柔缓抬升的山峦轮廓
         const valleyMask = 0.14 + 0.86 * Math.pow(Math.sin(norm * Math.PI * 0.85), 1.35);
         terrainRawRow[c] = raw * valleyMask;
       }
 
-      // 3 遍高斯空间滤波，彻底消除尖刺
       smooth1D(terrainRawRow, terrainSmoothRow, 3, false);
 
-      // 与上一行做时间混合，使前后山脊自然连绵流动
       const frontPrev = terrainHistory[0];
       const recycled = terrainHistory.pop();
       for (let c = 0; c < TERRAIN_COLS; c++) {
@@ -550,7 +659,6 @@
   function renderTerrain(dt, feat, pal) {
     const horizonY = H * 0.41;
 
-    // 静谧深空渐变
     const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
     skyGrad.addColorStop(0, pal.bg);
     skyGrad.addColorStop(0.41, `rgba(${pal.rgb2[0]},${pal.rgb2[1]},${pal.rgb2[2]},0.18)`);
@@ -558,7 +666,6 @@
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // 柔和脉冲落日
     const sunR = Math.min(W, H) * (0.135 + feat.bass * 0.012);
     const sunY = horizonY - sunR * 0.24;
     const sunGrad = ctx.createLinearGradient(W / 2, sunY - sunR, W / 2, sunY + sunR);
@@ -575,7 +682,6 @@
     ctx.fill();
     ctx.restore();
 
-    // 经典落日水平扫描切片
     ctx.fillStyle = pal.bg;
     for (let i = 0; i < 5; i++) {
       const sy = sunY + sunR * (0.16 + i * 0.16);
@@ -583,7 +689,6 @@
       ctx.fillRect(W / 2 - sunR - 4, sy, sunR * 2 + 8, sh);
     }
 
-    // 地平线微光带
     const hGlow = ctx.createLinearGradient(0, horizonY - 12, 0, horizonY + 18);
     hGlow.addColorStop(0, 'rgba(0,0,0,0)');
     hGlow.addColorStop(0.5, `rgba(${pal.rgb1[0]},${pal.rgb1[1]},${pal.rgb1[2]},0.22)`);
@@ -591,7 +696,6 @@
     ctx.fillStyle = hGlow;
     ctx.fillRect(0, horizonY - 12, W, 30);
 
-    // 由远及近渲染 28 层贝塞尔平滑山峦
     const fov = Math.min(W, H) * 0.92;
     const camHeight = 148;
 
@@ -601,7 +705,6 @@
       const z = 18 + r * 14.5;
       const scale = fov / (z + 68);
       const baseY = horizonY + camHeight * scale;
-      // 远景柔和雾化，近景清晰明亮，避免远处线条堆叠显乱
       const fade = Math.pow(1 - depthNorm, 1.35);
 
       for (let c = 0; c < TERRAIN_COLS; c++) {
@@ -611,7 +714,6 @@
         ridgeYs[c] = baseY - elev;
       }
 
-      // 遮挡填充面（深色渐变保证层叠利落干净）
       ctx.beginPath();
       traceSmoothBezier(ctx, ridgeXs, ridgeYs, TERRAIN_COLS);
       ctx.lineTo(W + 60, baseY + 90);
@@ -625,7 +727,6 @@
       ctx.fillStyle = fillGrad;
       ctx.fill();
 
-      // 丝滑贝塞尔霓虹山脊线
       ctx.beginPath();
       traceSmoothBezier(ctx, ridgeXs, ridgeYs, TERRAIN_COLS);
 
@@ -639,7 +740,7 @@
     }
   }
 
-  // === 视觉引擎 2：星环粒子流体（中心星光改为轻微舒缓呼吸） ===
+  // === 视觉引擎 2：星环粒子流体 ===
   function renderOrbital(dt, feat, pal, elapsed) {
     ctx.fillStyle = 'rgba(4, 6, 18, 0.24)';
     ctx.fillRect(0, 0, W, H);
@@ -648,16 +749,13 @@
     const cy = H / 2;
     const minDim = Math.min(W, H);
 
-    // 中心星光采用轻微舒缓的正弦呼吸（不再随重拍剧烈跳动）
     const breath = Math.sin(elapsed * 1.45) * 0.042 + Math.sin(elapsed * 0.65) * 0.018;
     const coreR = minDim * 0.145 * (1 + breath);
-    // 外层频谱环保持轻微呼吸基准
     const ringBaseR = minDim * 0.185 * (1 + breath * 0.6);
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // 1. 流体粒子场（随音乐节奏与频谱流动扩散）
     const maxDist = Math.hypot(W, H) * 0.56;
     const rgbSlots = [pal.rgb1, pal.rgb2, pal.rgb3];
 
@@ -684,7 +782,6 @@
       ctx.fillRect(x, y, p.size, p.size);
     }
 
-    // 2. 中心轻呼吸星光核心（柔和多层星晕 + 缓慢呼吸明暗）
     const glowAlpha = 0.56 + (breath + 0.06) * 1.8 + Math.min(0.12, feat.avg * 0.12);
     const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, coreR * 1.25);
     coreGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.92, glowAlpha + 0.24)})`);
@@ -696,14 +793,12 @@
     ctx.arc(cx, cy, coreR * 1.25, 0, Math.PI * 2);
     ctx.fill();
 
-    // 细腻内呼吸光环
     ctx.beginPath();
     ctx.arc(cx, cy, coreR * 0.76, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(${pal.rgb3[0]},${pal.rgb3[1]},${pal.rgb3[2]}, ${0.28 + (breath + 0.06) * 2.4})`;
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // 3. 环形平滑镜像频谱柱
     if (envFreq) {
       for (let i = 0; i < RING_BARS; i++) {
         const half = i < RING_BARS / 2 ? i : RING_BARS - 1 - i;
@@ -741,7 +836,7 @@
     ctx.restore();
   }
 
-  // === 视觉引擎 3：全息波形频谱（4 种可切换上部显示 + 永不清空的持久瀑布） ===
+  // === 视觉引擎 3：全息波形频谱（支持手动拖拽上下画面比例） ===
   const specXs = new Float32Array(SPEC_BINS);
   const specYs = new Float32Array(SPEC_BINS);
 
@@ -749,16 +844,19 @@
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
 
-    const topPad = 122; // 预留顶部 HUD + 样式切换条空间
-    const splitY = Math.floor(Math.max(topPad + 110, H * 0.40));
-    const upperH = splitY - topPad;
+    const { topPad, splitY } = getWaterfallBounds();
+    const upperH = Math.max(40, splitY - topPad);
 
-    // 1. 将持久离屏瀑布平滑绘制到下半区（缩放浏览器窗口绝不丢帧、不重置）
-    ctx.drawImage(wfCanvas, 0, 0, WF_WIDTH, WF_HEIGHT, 0, splitY, W, H - splitY);
+    // 同步 DOM 拖拽把手位置（防止字号/窗口变化后漂移）
+    if (waterfallSplitter.style.top !== `${splitY}px`) {
+      waterfallSplitter.style.top = `${splitY}px`;
+    }
+
+    // 1. 将持久离屏瀑布平滑绘制到下半区
+    ctx.drawImage(wfCanvas, 0, 0, WF_WIDTH, WF_HEIGHT, 0, splitY, W, Math.max(1, H - splitY));
 
     // 2. 上半区按用户选择的样式渲染实时平滑频谱
     if (envFreq) {
-      // 已在 pushWaterfallRow 中完成对数映射 + 2 遍高斯平滑，结果在 specBufB 中
       const style = state.spectrumStyle;
 
       if (style === 'wave') {
@@ -792,8 +890,7 @@
         ctx.restore();
 
       } else if (style === 'step') {
-        // 阶梯显示（64 级精确离散阶梯 + 顶部高光）
-        const steps = 64;
+        const steps = W < 520 ? 36 : 64;
         const stepW = W / steps;
         ctx.save();
         ctx.beginPath();
@@ -814,7 +911,6 @@
         ctx.fillStyle = fillGrad;
         ctx.fill();
 
-        // 阶梯描边
         ctx.beginPath();
         for (let i = 0; i < steps; i++) {
           const idx = Math.floor((i / steps) * SPEC_BINS);
@@ -832,15 +928,15 @@
         ctx.restore();
 
       } else if (style === 'segments') {
-        // 段落 LED 柱状图 + 重力峰值悬浮帽
-        const gap = 4;
-        const colW = (W - gap * (SEG_COLS + 1)) / SEG_COLS;
-        const segH = 6;
+        const cols = W < 520 ? 28 : SEG_COLS;
+        const gap = W < 520 ? 3 : 4;
+        const colW = (W - gap * (cols + 1)) / cols;
+        const segH = Math.max(4, Math.min(6, Math.floor(upperH / 24)));
         const segGap = 3;
-        const maxSegs = Math.max(8, Math.floor((upperH * 0.92) / (segH + segGap)));
+        const maxSegs = Math.max(6, Math.floor((upperH * 0.92) / (segH + segGap)));
 
-        for (let i = 0; i < SEG_COLS; i++) {
-          const idx = Math.floor((i / SEG_COLS) * SPEC_BINS);
+        for (let i = 0; i < cols; i++) {
+          const idx = Math.floor((i / cols) * SPEC_BINS);
           const v = Math.min(1, specBufB[idx]);
           if (v > segPeaks[i]) segPeaks[i] = v;
           else segPeaks[i] = Math.max(0, segPeaks[i] - dt * 0.55);
@@ -858,7 +954,6 @@
             ctx.fillRect(x, y, Math.max(2, colW), segH);
           }
 
-          // 顶部峰值悬浮帽
           const peakSeg = Math.min(maxSegs, Math.floor(segPeaks[i] * maxSegs));
           if (peakSeg > 0) {
             const py = splitY - (peakSeg + 1) * (segH + segGap);
@@ -868,7 +963,6 @@
         }
 
       } else if (style === 'mirror') {
-        // 上下对称镜像平滑声纹波
         const midY = topPad + upperH * 0.5;
         const halfH = upperH * 0.45;
         const topYs = new Float32Array(SPEC_BINS);
@@ -901,7 +995,6 @@
         ctx.fillStyle = mGrad;
         ctx.fill();
 
-        // 上下轮廓柔光描边 + 中轴线
         ctx.beginPath();
         traceSmoothBezier(ctx, specXs, topYs, SPEC_BINS);
         ctx.strokeStyle = pal.c1;
@@ -924,24 +1017,79 @@
       }
     }
 
-    // 3. 分割线与频率标尺
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(0, splitY, W, 1);
+    // 3. 频率标尺（窄屏精简刻度，避免与居中拖拽把手重叠）
+    const marks = W < 520
+      ? [
+          { label: '100Hz', pos: 0.04 },
+          { label: '1.5k', pos: 0.24 },
+          { label: '10kHz', pos: 0.82 }
+        ]
+      : [
+          { label: '100 Hz', pos: 0.06 },
+          { label: '500 Hz', pos: 0.22 },
+          { label: '1.5 kHz', pos: 0.37 },
+          { label: '4 kHz', pos: 0.66 },
+          { label: '10 kHz', pos: 0.86 }
+        ];
 
-    const marks = [
-      { label: '100 Hz', pos: 0.08 },
-      { label: '500 Hz', pos: 0.24 },
-      { label: '1.5 kHz', pos: 0.44 },
-      { label: '4 kHz', pos: 0.66 },
-      { label: '10 kHz', pos: 0.88 }
-    ];
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.62)';
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.58)';
+    ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     marks.forEach(m => {
       const mx = W * m.pos;
       ctx.fillRect(mx, splitY - 5, 1, 10);
-      ctx.fillText(m.label, mx + 5, splitY - 5);
+      ctx.fillText(m.label, mx + 5, splitY - 6);
     });
+  }
+
+  // === 绑定全息波形频谱拖拽分屏事件（鼠标 + 触屏 + 双击复位 + localStorage 记忆） ===
+  function bindSplitterEvents() {
+    let activePointerId = null;
+    let lastTapTime = 0;
+
+    function applyRatioFromClientY(clientY) {
+      const { topPad, usableH } = getWaterfallBounds();
+      const raw = (clientY - topPad) / usableH;
+      state.splitRatio = Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, raw));
+      syncSplitterPosition();
+    }
+
+    waterfallSplitter.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastTapTime < 280) {
+        // 双击 / 双点快速复位至默认 40%
+        state.splitRatio = DEFAULT_SPLIT_RATIO;
+        saveSplitRatio(state.splitRatio);
+        syncSplitterPosition();
+        lastTapTime = 0;
+        return;
+      }
+      lastTapTime = now;
+
+      activePointerId = e.pointerId;
+      state.draggingSplit = true;
+      waterfallSplitter.classList.add('dragging');
+      try { waterfallSplitter.setPointerCapture(e.pointerId); } catch (_) {}
+      applyRatioFromClientY(e.clientY);
+    });
+
+    waterfallSplitter.addEventListener('pointermove', e => {
+      if (!state.draggingSplit || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      applyRatioFromClientY(e.clientY);
+    });
+
+    function endDrag(e) {
+      if (!state.draggingSplit || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      state.draggingSplit = false;
+      activePointerId = null;
+      waterfallSplitter.classList.remove('dragging');
+      try { waterfallSplitter.releasePointerCapture(e.pointerId); } catch (_) {}
+      saveSplitRatio(state.splitRatio);
+    }
+
+    waterfallSplitter.addEventListener('pointerup', endDrag);
+    waterfallSplitter.addEventListener('pointercancel', endDrag);
   }
 
   // === 主循环 ===
@@ -967,7 +1115,6 @@
     const feat = analyzeAudio(dt);
     const pal = PALETTES[state.paletteKey];
 
-    // 节流更新顶部遥测文本（~12Hz 稳定易读，配合定宽等宽字体彻底零抖动）
     telTimer += dt;
     if (telTimer >= 0.08) {
       telTimer = 0;
@@ -978,7 +1125,6 @@
     beatLed.style.transform = `scale(${1 + state.beatPulse * 0.55})`;
     beatLed.style.background = state.beatPulse > 0.35 ? pal.c3 : pal.c1;
 
-    // 持续维护山脉与瀑布历史缓冲，切换面板无缝衔接不重绘
     updateTerrainBuffer(dt);
     pushWaterfallRow(pal);
 
@@ -990,6 +1136,7 @@
   // === 事件绑定 ===
   function bindEvents() {
     window.addEventListener('resize', resize);
+    bindSplitterEvents();
 
     document.getElementById('btn-launch-synth').addEventListener('click', () => {
       dismissStartOverlay();
@@ -1014,6 +1161,28 @@
     document.querySelectorAll('.style-pill').forEach(btn => {
       btn.addEventListener('click', () => switchSpectrumStyle(btn.dataset.style));
     });
+
+    // 移动端极简底栏：快捷播放与调音抽屉
+    btnMobilePlay.addEventListener('click', () => {
+      if (state.source === 'synth') {
+        if (state.synthPlaying) stopSynth();
+        else startSynth();
+      } else if (state.source === 'file') {
+        btnFilePlay.click();
+      } else {
+        if (micStream) {
+          stopMic();
+          micStatusEl.textContent = '收音已暂停';
+          syncMobileDockStatus();
+        } else {
+          startMic();
+        }
+      }
+    });
+
+    btnMobileMixer.addEventListener('click', () => setMixerOpen(!state.mixerOpen));
+    btnMixerClose.addEventListener('click', () => setMixerOpen(false));
+    mixerBackdrop.addEventListener('click', () => setMixerOpen(false));
 
     document.querySelectorAll('.src-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1042,6 +1211,7 @@
         valBpm.textContent = p.bpm;
       }
       if (state.source === 'synth') startSynth();
+      syncMobileDockStatus();
     });
 
     btnPlayToggle.addEventListener('click', () => {
@@ -1058,6 +1228,7 @@
       ensureAudio();
       if (audioEl.paused) { audioEl.play(); btnFilePlay.textContent = '❚❚'; }
       else { audioEl.pause(); btnFilePlay.textContent = '▶'; }
+      syncMobileDockStatus();
     });
     trackSeek.addEventListener('input', e => {
       if (audioEl && audioEl.duration) {
@@ -1128,10 +1299,13 @@
     // 纯享隐藏界面 & 全屏
     const toggleZen = () => {
       state.zen = !state.zen;
-      hudTop.classList.toggle('zen-hidden', state.zen);
+      if (state.zen) setMixerOpen(false);
+      hudTopWrap.classList.toggle('zen-hidden', state.zen);
       controlDock.classList.toggle('zen-hidden', state.zen);
-      spectrumStyleBar.classList.toggle('zen-hidden', state.zen);
+      mobileDockBar.classList.toggle('zen-hidden', state.zen);
+      waterfallSplitter.classList.toggle('zen-hidden', state.zen);
       btnExitZen.classList.toggle('hidden', !state.zen);
+      requestAnimationFrame(syncSplitterPosition);
     };
     document.getElementById('btn-zen').addEventListener('click', toggleZen);
     btnExitZen.addEventListener('click', toggleZen);
@@ -1153,6 +1327,7 @@
         switchSpectrumStyle(SPECTRUM_STYLES[nextIdx]);
       } else if (e.key === 'h' || e.key === 'H') toggleZen();
       else if (e.key === 'f' || e.key === 'F') toggleFs();
+      else if (e.key === 'Escape' && state.mixerOpen) setMixerOpen(false);
       else if (e.code === 'Space') {
         e.preventDefault();
         if (state.source === 'synth') btnPlayToggle.click();
@@ -1162,6 +1337,7 @@
   }
 
   resize();
+  syncMobileDockStatus();
   bindEvents();
   requestAnimationFrame(loop);
 })();

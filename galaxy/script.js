@@ -7,15 +7,23 @@
   // === DOM 引用 ===
   const canvasWrap = document.getElementById('galaxy-canvas-wrap');
   const labelsLayer = document.getElementById('labels-layer');
+  const drawerBackdrop = document.getElementById('drawer-backdrop');
   const loadingOverlay = document.getElementById('loading-overlay');
   const loaderStatus = document.getElementById('loader-status');
   const statCats = document.getElementById('stat-cats');
   const statPosts = document.getElementById('stat-posts');
   const statLinks = document.getElementById('stat-links');
 
+  const searchPanel = document.getElementById('search-panel');
   const searchInput = document.getElementById('galaxy-search');
   const searchClear = document.getElementById('search-clear');
+  const searchCloseMobile = document.getElementById('search-close-mobile');
   const searchDropdown = document.getElementById('search-results');
+
+  const btnMobileSearch = document.getElementById('btn-mobile-search');
+  const btnMobileCats = document.getElementById('btn-mobile-cats');
+  const btnDockClose = document.getElementById('btn-dock-close');
+  const categoryDock = document.getElementById('category-dock');
 
   const btnCruise = document.getElementById('btn-cruise');
   const btnReset = document.getElementById('btn-reset');
@@ -53,13 +61,13 @@
   let scene, camera, renderer, controls, raycaster;
   let galaxyData = null;
 
-  const postMeshes = [];      // THREE.Mesh (clickable post stars)
-  const postMap = new Map();  // postId -> node record
-  const catCores = [];        // { cat, position, group, haloMesh, labelEl }
-  const adjacency = new Map();// postId -> Set<postId>
+  const postMeshes = [];
+  const postMap = new Map();
+  const catCores = [];
+  const adjacency = new Map();
 
-  let edgeLines = null;       // Tag gravity edges
-  let catArmLines = null;     // Post-to-category-core soft arms
+  let edgeLines = null;
+  let catArmLines = null;
   let bgStars = null;
   let nebulaClouds = null;
   let selectionRing = null;
@@ -74,17 +82,57 @@
     timelineIndex: 0,
     timelinePlaying: false,
     timelineAccum: 0,
-    flyTo: null // { camPos: Vector3, target: Vector3, progress: 0 }
+    flyTo: null
   };
 
-  const DEFAULT_CAM = new THREE.Vector3(0, 95, 220);
+  function getDefaultCam() {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    return isPortrait ? new THREE.Vector3(0, 115, 295) : new THREE.Vector3(0, 95, 220);
+  }
+
   const DEFAULT_TARGET = new THREE.Vector3(0, 0, 0);
   const pointer = new THREE.Vector2(-99, -99);
   const pointerScreen = { x: 0, y: 0 };
+  let lastPointerType = 'mouse';
   let isPointerDown = false;
   let downPos = { x: 0, y: 0 };
 
-  // === 工具函数：程序化生成柔和发光贴图（零外部纹理依赖） ===
+  function isMobileView() {
+    return window.innerWidth <= 900;
+  }
+
+  function closeMobileOverlays() {
+    categoryDock.classList.remove('mobile-open');
+    searchPanel.classList.remove('mobile-open');
+    searchDropdown.classList.add('hidden');
+    drawerBackdrop.classList.add('hidden');
+    btnMobileCats.classList.remove('active');
+    btnMobileSearch.classList.remove('active');
+  }
+
+  function openMobileCats() {
+    const wasOpen = categoryDock.classList.contains('mobile-open');
+    closeMobileOverlays();
+    if (!wasOpen) {
+      closeDetailCard();
+      categoryDock.classList.add('mobile-open');
+      drawerBackdrop.classList.remove('hidden');
+      btnMobileCats.classList.add('active');
+    }
+  }
+
+  function openMobileSearch() {
+    const wasOpen = searchPanel.classList.contains('mobile-open');
+    closeMobileOverlays();
+    if (!wasOpen) {
+      searchPanel.classList.add('mobile-open');
+      drawerBackdrop.classList.remove('hidden');
+      btnMobileSearch.classList.add('active');
+      setTimeout(() => searchInput.focus(), 40);
+    }
+  }
+
+  // === 工具函数：程序化生成柔和发光贴图 ===
   function createGlowTexture(innerColor, midColor, outerColor) {
     const size = 128;
     const c = document.createElement('canvas');
@@ -115,7 +163,6 @@
     'rgba(255,255,255,0.02)'
   );
 
-  // 确定性伪随机（保证星图每次布局一致美观）
   function seededRandom(seed) {
     let x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
     return x - Math.floor(x);
@@ -127,7 +174,7 @@
     scene.fog = new THREE.FogExp2(0x030613, 0.00145);
 
     camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.5, 2200);
-    camera.position.copy(DEFAULT_CAM);
+    camera.position.copy(getDefaultCam());
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -140,14 +187,13 @@
     controls.rotateSpeed = 0.65;
     controls.zoomSpeed = 0.9;
     controls.minDistance = 18;
-    controls.maxDistance = 560;
+    controls.maxDistance = 620;
     controls.autoRotate = state.autoCruise;
     controls.autoRotateSpeed = 0.42;
 
     raycaster = new THREE.Raycaster();
     raycaster.params.Points.threshold = 2;
 
-    // 灯光
     scene.add(new THREE.AmbientLight(0x8bb6ff, 0.75));
     const centerLight = new THREE.PointLight(0x38bdf8, 1.4, 600);
     centerLight.position.set(0, 40, 40);
@@ -158,8 +204,7 @@
   }
 
   function buildDeepSpaceBackdrop() {
-    // 1. 远景星尘（2600 颗）
-    const count = 2600;
+    const count = isMobileView() ? 1600 : 2600;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const palette = [
@@ -201,7 +246,6 @@
     bgStars = new THREE.Points(geo, mat);
     scene.add(bgStars);
 
-    // 2. 银盘星云薄雾
     nebulaClouds = new THREE.Group();
     const cloudColors = ['#1d4ed8', '#7e22ce', '#0f766e', '#be185d', '#312e81'];
     for (let i = 0; i < 16; i++) {
@@ -252,7 +296,6 @@
     statPosts.textContent = posts.length;
     statLinks.textContent = links.length;
 
-    // 1. 布置分类星系核（双螺旋星盘分布）
     const catPosMap = new Map();
     const catCount = categories.length;
 
@@ -274,7 +317,6 @@
 
       const coreColor = new THREE.Color(cat.color);
 
-      // 星系核光晕 Sprite
       const haloSprite = new THREE.Sprite(new THREE.SpriteMaterial({
         map: nebulaTex,
         color: coreColor,
@@ -287,14 +329,12 @@
       haloSprite.scale.set(haloSize, haloSize, 1);
       group.add(haloSprite);
 
-      // 星系核内核球
       const coreMesh = new THREE.Mesh(
         new THREE.SphereGeometry(2.6 + Math.min(cat.count * 0.14, 1.8), 20, 20),
         new THREE.MeshBasicMaterial({ color: coreColor })
       );
       group.add(coreMesh);
 
-      // 星系轨道环
       const ringGeo = new THREE.RingGeometry(6.5, 7.1, 48);
       const ringMat = new THREE.MeshBasicMaterial({
         color: coreColor,
@@ -311,7 +351,6 @@
 
       scene.add(group);
 
-      // 浮动 HTML 星系名标签
       const labelEl = document.createElement('div');
       labelEl.className = 'nebula-label';
       labelEl.style.borderColor = cat.color + '88';
@@ -322,12 +361,10 @@
       catCores.push({ cat, position: pos, group, haloSprite, ringMesh, labelEl });
     });
 
-    // 2. 布置每篇博文恒星（环绕所属分类星系核的 3D 旋臂）
     const starGeo = new THREE.SphereGeometry(1, 18, 18);
     const armPositions = [];
     const armColors = [];
 
-    // 统计每篇博文连线度，用于调整恒星亮度与大小
     const degreeMap = new Map();
     links.forEach(l => {
       degreeMap.set(l.source, (degreeMap.get(l.source) || 0) + 1);
@@ -343,7 +380,6 @@
       const localIdx = catEntry.postCounter++;
       const totalInCat = Math.max(catEntry.cat.count, 1);
 
-      // 3D 黄金螺旋分布在星系核周围
       const armAngle = localIdx * 2.39996 + seededRandom(idx + 1) * 0.4;
       const armRadius = 11 + Math.sqrt((localIdx + 1) / totalInCat) * (16 + Math.min(totalInCat * 2.1, 22));
       const verticalSpread = (seededRandom(idx * 7 + 11) - 0.5) * 20;
@@ -370,7 +406,6 @@
       mesh.scale.setScalar(baseRadius);
       mesh.userData = { postId: post.id };
 
-      // 恒星光晕子 Sprite
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: starGlowTex,
         color,
@@ -396,7 +431,6 @@
         phase: seededRandom(idx + 99) * Math.PI * 2
       });
 
-      // 分类核到恒星的微弱旋臂连线
       armPositions.push(catEntry.pos.x, catEntry.pos.y, catEntry.pos.z, pos.x, pos.y, pos.z);
       armColors.push(color.r, color.g, color.b, color.r * 0.4, color.g * 0.4, color.b * 0.4);
     });
@@ -413,10 +447,7 @@
     }));
     scene.add(catArmLines);
 
-    // 3. 构建共享标签引力连线
     buildTagEdges(links);
-
-    // 4. 初始化侧边分类与时间轴
     renderCategoryDock(categories, posts.length);
     initTimeline(posts.length);
   }
@@ -452,7 +483,7 @@
     scene.add(edgeLines);
   }
 
-  // === UI 构建：分类停靠栏 ===
+  // === UI 构建：分类停靠栏 / 抽屉 ===
   function renderCategoryDock(categories, totalCount) {
     categoryListEl.innerHTML = '';
 
@@ -496,14 +527,16 @@
       el.classList.toggle('active', match);
     });
 
+    if (isMobileView()) closeMobileOverlays();
+
     if (catName) {
       const core = catCores.find(c => c.cat.name === catName);
       if (core) {
-        const offset = new THREE.Vector3(0, 26, 78);
+        const offset = isMobileView() ? new THREE.Vector3(0, 32, 96) : new THREE.Vector3(0, 26, 78);
         flyCameraTo(core.position.clone().add(offset), core.position.clone());
       }
     } else {
-      flyCameraTo(DEFAULT_CAM.clone(), DEFAULT_TARGET.clone());
+      flyCameraTo(getDefaultCam(), DEFAULT_TARGET.clone());
     }
     updateVisualHighlights();
   }
@@ -579,7 +612,6 @@
       node.glow.material.opacity = active ? (node.id === focusId ? 1.0 : 0.85) : 0.1;
     });
 
-    // 更新标签引力连线亮度
     if (edgeLines && edgeLines.userData.edgeMeta) {
       edgeLines.visible = state.showEdges;
       const meta = edgeLines.userData.edgeMeta;
@@ -612,7 +644,6 @@
       colorAttr.needsUpdate = true;
     }
 
-    // 星系核标签透明度
     catCores.forEach(c => {
       const dim = state.activeCategory && c.cat.name !== state.activeCategory;
       c.haloSprite.material.opacity = dim ? 0.14 : 0.55;
@@ -635,7 +666,6 @@
     const node = postMap.get(postId);
     if (!node) return;
 
-    // 若时间轴未到该文章，自动拉到包含该文章
     if (node.orderIndex >= state.timelineIndex) {
       state.timelineIndex = node.orderIndex + 1;
       updateTimelineUI();
@@ -646,10 +676,10 @@
     selectionRing.position.copy(node.position);
     selectionRing.material.color.copy(node.baseColor);
 
-    // 相机沿当前方向拉近到恒星前方 32 单位
     const dir = camera.position.clone().sub(node.position).normalize();
     if (dir.lengthSq() < 0.01) dir.set(0, 0.3, 1).normalize();
-    const targetCam = node.position.clone().add(dir.multiplyScalar(32)).add(new THREE.Vector3(0, 5, 0));
+    const dist = isMobileView() ? 38 : 32;
+    const targetCam = node.position.clone().add(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, 5, 0));
     flyCameraTo(targetCam, node.position.clone());
 
     if (openDetail) showDetailCard(node);
@@ -658,12 +688,14 @@
 
   // === 详情全息卡片 ===
   function showDetailCard(node) {
+    if (isMobileView()) closeMobileOverlays();
     detailCard.classList.remove('hidden');
     detailTitle.textContent = node.title;
     detailDate.textContent = node.date;
     detailCat.textContent = node.category;
     detailCat.style.background = node.color || '#38bdf8';
-    detailSummary.textContent = node.summary || '点击下方按钮直接进入正文阅读。';
+    detailSummary.textContent = node.summary || '';
+    detailSummary.classList.toggle('hidden', !node.summary);
     detailLink.href = node.url;
 
     if (node.cover) {
@@ -674,19 +706,16 @@
       detailCoverWrap.classList.add('hidden');
     }
 
-    // 标签
     detailTags.innerHTML = '';
     (node.tags || []).forEach(tag => {
       const span = document.createElement('button');
       span.type = 'button';
       span.className = 'tag-chip';
       span.textContent = `# ${tag}`;
-      span.title = `筛选带有「${tag}」标签的恒星`;
       span.addEventListener('click', () => filterByTag(tag));
       detailTags.appendChild(span);
     });
 
-    // 引力关联博文
     const neighborIds = Array.from(adjacency.get(node.id) || []).slice(0, 5);
     if (neighborIds.length > 0) {
       detailRelatedWrap.classList.remove('hidden');
@@ -729,7 +758,7 @@
     ).slice(0, 8);
 
     if (!matches.length) {
-      searchDropdown.innerHTML = '<div class="search-item"><span class="search-item-meta">未在星海中找到匹配博文</span></div>';
+      searchDropdown.innerHTML = '<div class="search-item"><span class="search-item-meta">未找到匹配博文</span></div>';
       searchDropdown.classList.remove('hidden');
       return;
     }
@@ -747,11 +776,20 @@
       `;
       item.addEventListener('click', () => {
         searchDropdown.classList.add('hidden');
+        if (isMobileView()) closeMobileOverlays();
         focusPost(p.id, true);
       });
       searchDropdown.appendChild(item);
     });
     searchDropdown.classList.remove('hidden');
+  }
+
+  function updatePointerCoords(e) {
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    pointerScreen.x = e.clientX;
+    pointerScreen.y = e.clientY;
+    lastPointerType = e.pointerType || 'mouse';
   }
 
   // === 事件监听 ===
@@ -760,26 +798,30 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      if (!isMobileView()) closeMobileOverlays();
     });
 
     renderer.domElement.addEventListener('pointermove', e => {
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      pointerScreen.x = e.clientX;
-      pointerScreen.y = e.clientY;
+      updatePointerCoords(e);
     });
 
     renderer.domElement.addEventListener('pointerdown', e => {
+      updatePointerCoords(e);
       isPointerDown = true;
       downPos = { x: e.clientX, y: e.clientY };
-      state.flyTo = null; // 手动操作立即接管镜头
+      state.flyTo = null;
+      if (lastPointerType === 'touch') {
+        hoverTooltip.classList.add('hidden');
+      }
     });
 
     renderer.domElement.addEventListener('pointerup', e => {
       if (!isPointerDown) return;
       isPointerDown = false;
+      updatePointerCoords(e);
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-      if (dist < 6) {
+      const tapThreshold = e.pointerType === 'touch' ? 12 : 6;
+      if (dist < tapThreshold) {
         const hit = pickPostUnderPointer();
         if (hit) {
           focusPost(hit.id, true);
@@ -789,6 +831,12 @@
       }
     });
 
+    btnMobileSearch.addEventListener('click', openMobileSearch);
+    btnMobileCats.addEventListener('click', openMobileCats);
+    btnDockClose.addEventListener('click', closeMobileOverlays);
+    searchCloseMobile.addEventListener('click', closeMobileOverlays);
+    drawerBackdrop.addEventListener('click', closeMobileOverlays);
+
     searchInput.addEventListener('input', e => handleSearch(e.target.value));
     searchInput.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
@@ -796,16 +844,18 @@
         if (first) first.click();
       } else if (e.key === 'Escape') {
         searchDropdown.classList.add('hidden');
+        if (isMobileView()) closeMobileOverlays();
       }
     });
 
     searchClear.addEventListener('click', () => {
       searchInput.value = '';
       handleSearch('');
+      searchInput.focus();
     });
 
     document.addEventListener('click', e => {
-      if (!e.target.closest('.search-panel')) {
+      if (!e.target.closest('.search-panel') && !e.target.closest('#btn-mobile-search')) {
         searchDropdown.classList.add('hidden');
       }
     });
@@ -820,10 +870,11 @@
       state.activeCategory = null;
       state.activeTag = null;
       closeDetailCard();
+      if (isMobileView()) closeMobileOverlays();
       document.querySelectorAll('.cat-pill').forEach(el => {
         el.classList.toggle('active', !el.dataset.cat);
       });
-      flyCameraTo(DEFAULT_CAM.clone(), DEFAULT_TARGET.clone());
+      flyCameraTo(getDefaultCam(), DEFAULT_TARGET.clone());
     });
 
     btnFullscreen.addEventListener('click', toggleFullscreen);
@@ -848,7 +899,10 @@
     window.addEventListener('keydown', e => {
       if (document.activeElement === searchInput) return;
       if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-      if (e.key === 'Escape') closeDetailCard();
+      if (e.key === 'Escape') {
+        closeDetailCard();
+        closeMobileOverlays();
+      }
     });
   }
 
@@ -905,7 +959,6 @@
     lastTime = now;
     const elapsed = now * 0.001;
 
-    // 相机跃迁插值
     if (state.flyTo) {
       state.flyTo.t = Math.min(1, state.flyTo.t + dt * 1.45);
       const ease = 1 - Math.pow(1 - state.flyTo.t, 3);
@@ -914,7 +967,6 @@
       if (state.flyTo.t >= 1) state.flyTo = null;
     }
 
-    // 时间轴播放
     if (state.timelinePlaying && galaxyData) {
       state.timelineAccum += dt;
       if (state.timelineAccum >= 0.18) {
@@ -928,16 +980,13 @@
       }
     }
 
-    // 背景缓慢自转
     if (bgStars) bgStars.rotation.y += dt * 0.006;
     if (nebulaClouds) nebulaClouds.rotation.y -= dt * 0.009;
 
-    // 星系核轨道环旋转
     for (let i = 0; i < catCores.length; i++) {
       catCores[i].ringMesh.rotation.z += dt * 0.28;
     }
 
-    // 恒星呼吸脉冲
     postMap.forEach(node => {
       if (!node.mesh.visible) return;
       const isSelected = node.id === state.selectedPostId;
@@ -947,14 +996,13 @@
       node.mesh.scale.setScalar(node.baseRadius * pulse * boost);
     });
 
-    // 选中指示环面向相机旋转
     if (selectionRing && selectionRing.visible) {
       selectionRing.lookAt(camera.position);
       selectionRing.rotation.z = elapsed * 1.6;
     }
 
-    // 悬停射线检测
-    if (!isPointerDown && pointer.x > -2) {
+    // 悬停射线检测（仅桌面鼠标指针生效，避免触屏残留浮窗）
+    if (!isPointerDown && pointer.x > -2 && lastPointerType !== 'touch' && !isMobileView()) {
       const hit = pickPostUnderPointer();
       const newHoverId = hit ? hit.id : null;
       if (newHoverId !== state.hoveredPostId) {
@@ -998,17 +1046,16 @@
     bindEvents();
 
     try {
-      loaderStatus.textContent = '读取星海博文目录…';
       const resp = await fetch('./data.json?v=' + Date.now());
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       const data = await resp.json();
       buildGalaxy(data);
 
-      setTimeout(() => loadingOverlay.classList.add('fade-out'), 350);
+      setTimeout(() => loadingOverlay.classList.add('fade-out'), 300);
       requestAnimationFrame(animate);
     } catch (err) {
       console.error('[Galaxy] Failed to load data.json:', err);
-      loaderStatus.textContent = '未检测到 /galaxy/data.json，请确认已迁移 scripts/galaxy_generator.js 并执行 hexo g。';
+      loaderStatus.textContent = '星图数据加载失败，请刷新重试。';
     }
   }
 

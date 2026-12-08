@@ -2,11 +2,11 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>3D 博客知识星图 · 洛天的小窝</title>
   <meta name="description" content="洛天的小窝 3D 深空知识星图，以星系核、恒星博文与标签引力连线可视化探索全站技术文章与学习笔记。">
   <link rel="icon" href="/img/core/fav.ico">
-  <link rel="stylesheet" href="./style.css?v=1">
+  <link rel="stylesheet" href="./style.css?v=2">
 </head>
 <body>
   <!-- 3D 渲染容器 -->
@@ -15,6 +15,9 @@
   <!-- 恒星与星云浮动标签层 -->
   <div id="labels-layer" aria-hidden="true"></div>
 
+  <!-- 移动端抽屉遮罩 -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
   <!-- 加载遮罩 -->
   <div id="loading-overlay">
     <div class="loader-orbit">
@@ -22,7 +25,7 @@
       <div class="loader-ring"></div>
     </div>
     <p class="loader-text">正在测绘知识星海…</p>
-    <p class="loader-sub" id="loader-status">加载深空星图引擎与博文星表</p>
+    <p class="loader-sub" id="loader-status"></p>
   </div>
 
   <!-- 顶部导航 HUD -->
@@ -30,7 +33,7 @@
     <div class="brand-panel glass">
       <div class="brand-title-row">
         <span class="pulse-dot"></span>
-        <h1>知识星海 · <span>GALAXY</span></h1>
+        <h1>知识星海 <span class="brand-en">· GALAXY</span></h1>
       </div>
       <div class="brand-stats" id="galaxy-stats">
         <span><b id="stat-cats">--</b> 星系核</span>
@@ -41,19 +44,31 @@
       </div>
     </div>
 
-    <!-- 搜索飞跃框 -->
-    <div class="search-panel glass">
+    <!-- 搜索飞跃框（桌面端常驻居中，移动端点击图标弹出） -->
+    <div class="search-panel glass" id="search-panel">
       <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="8"></circle>
         <path d="m21 21-4.35-4.35"></path>
       </svg>
-      <input type="text" id="galaxy-search" placeholder="搜索博文 / 标签 / 分类，回车跃迁…" autocomplete="off">
+      <input type="text" id="galaxy-search" placeholder="搜索博文、标签或分类" autocomplete="off">
       <button type="button" id="search-clear" class="icon-btn hidden" title="清空搜索">✕</button>
+      <button type="button" id="search-close-mobile" class="icon-btn mobile-only" title="收起搜索">取消</button>
       <div id="search-results" class="search-dropdown hidden"></div>
     </div>
 
     <!-- 快捷操作 -->
     <div class="action-group">
+      <button type="button" id="btn-mobile-search" class="hud-btn glass mobile-only" title="搜索博文">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.35-4.35"></path>
+        </svg>
+      </button>
+      <button type="button" id="btn-mobile-cats" class="hud-btn glass mobile-only" title="星云分类">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 6h16M4 12h16M4 18h10"/>
+        </svg>
+      </button>
       <a href="/" class="hud-btn glass" title="返回博客主页">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
         <span>返回小窝</span>
@@ -66,29 +81,32 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
         <span>重置</span>
       </button>
-      <button type="button" id="btn-fullscreen" class="hud-btn glass" title="全屏显示 (F)">
+      <button type="button" id="btn-fullscreen" class="hud-btn glass desktop-only" title="全屏显示">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
       </button>
     </div>
   </header>
 
-  <!-- 左侧分类星云筛选 -->
+  <!-- 分类星云筛选（桌面端左侧常驻，移动端底部抽屉） -->
   <aside class="category-dock glass" id="category-dock">
     <div class="dock-header">
       <span>星云分类</span>
-      <button type="button" id="btn-toggle-edges" class="mini-toggle active" title="显示/隐藏标签连线">引力线</button>
+      <div class="dock-header-actions">
+        <button type="button" id="btn-toggle-edges" class="mini-toggle active" title="显示/隐藏标签连线">引力线</button>
+        <button type="button" id="btn-dock-close" class="icon-btn mobile-only" title="关闭分类面板">✕</button>
+      </div>
     </div>
     <div class="category-list" id="category-list"></div>
   </aside>
 
-  <!-- 悬停轻量提示卡 -->
+  <!-- 悬停轻量提示卡（仅桌面指针设备） -->
   <div id="hover-tooltip" class="hover-tooltip glass hidden">
     <div class="tip-cat" id="tip-cat"></div>
     <div class="tip-title" id="tip-title"></div>
     <div class="tip-meta" id="tip-meta"></div>
   </div>
 
-  <!-- 右侧选中博文全息详情面板 -->
+  <!-- 选中博文全息详情面板 -->
   <aside id="detail-card" class="detail-card glass hidden">
     <button type="button" id="detail-close" class="detail-close" title="关闭卡片">✕</button>
     <div class="detail-cover-wrap hidden" id="detail-cover-wrap">
@@ -109,7 +127,7 @@
       </div>
       <div class="detail-actions">
         <a id="detail-link" href="#" class="btn-warp" target="_self">
-          <span>跃迁阅读全文</span>
+          <span>阅读全文</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </a>
         <button type="button" id="detail-focus" class="btn-outline">拉近观测</button>
@@ -119,7 +137,7 @@
 
   <!-- 底部时间轴演化控制条 -->
   <footer class="timeline-bar glass">
-    <button type="button" id="btn-timeline-play" class="play-btn" title="播放/暂停知识星图演化">
+    <button type="button" id="btn-timeline-play" class="play-btn" title="播放/暂停演化">
       <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
       <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
     </button>
@@ -129,10 +147,9 @@
     </div>
     <input type="range" id="timeline-slider" min="0" max="100" value="100" step="1">
     <div class="timeline-count" id="timeline-count">0 / 0</div>
-    <div class="controls-hint">左键旋转 · 滚轮缩放 · 点击恒星跃迁</div>
   </footer>
 
-  <!-- Three.js 多源容灾加载器（优先国内友好镜像，自动回退） -->
+  <!-- Three.js 多源容灾加载器 -->
   <script>
     (function loadThreeChain() {
       const SOURCES = [
@@ -166,21 +183,20 @@
         for (let i = 0; i < SOURCES.length; i++) {
           try {
             if (!window.THREE) {
-              statusEl.textContent = `加载 3D 星海引擎（节点 ${i + 1}/${SOURCES.length}）…`;
               await injectScript(SOURCES[i].three);
             }
             if (!window.THREE || !window.THREE.OrbitControls) {
               await injectScript(SOURCES[i].orbit);
             }
             if (window.THREE && window.THREE.OrbitControls) {
-              await injectScript('./script.js?v=1');
+              await injectScript('./script.js?v=2');
               return;
             }
           } catch (e) {
             console.warn('[Galaxy] CDN fallback:', SOURCES[i], e);
           }
         }
-        statusEl.textContent = '3D 引擎 CDN 加载失败，请检查网络或刷新重试。';
+        statusEl.textContent = '3D 引擎加载失败，请检查网络或刷新重试。';
       }
 
       boot();

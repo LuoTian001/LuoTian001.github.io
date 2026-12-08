@@ -1,6 +1,6 @@
 :root {
   --bg-deep: #030613;
-  --glass-bg: rgba(8, 15, 36, 0.68);
+  --glass-bg: rgba(8, 15, 36, 0.72);
   --glass-border: rgba(125, 211, 252, 0.22);
   --glass-hover: rgba(56, 189, 248, 0.16);
   --text-main: #eef6ff;
@@ -9,17 +9,21 @@
   --accent-purple: #c084fc;
   --accent-teal: #2dd4bf;
   --shadow-glow: 0 12px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: radial-gradient(circle at 50% 45%, #0a1432 0%, #040817 55%, #010208 100%);
   color: var(--text-main);
@@ -33,6 +37,7 @@ html, body {
   inset: 0;
   z-index: 1;
   cursor: grab;
+  touch-action: none;
 }
 
 #galaxy-canvas-wrap:active {
@@ -82,6 +87,19 @@ html, body {
   display: none !important;
 }
 
+.mobile-only {
+  display: none !important;
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  background: rgba(2, 6, 18, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
 /* Loading Overlay */
 #loading-overlay {
   position: fixed;
@@ -92,7 +110,7 @@ html, body {
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at center, #0c1738 0%, #030613 75%);
-  transition: opacity 0.65s ease, visibility 0.65s ease;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
 }
 
 #loading-overlay.fade-out {
@@ -103,14 +121,14 @@ html, body {
 
 .loader-orbit {
   position: relative;
-  width: 68px;
-  height: 68px;
-  margin-bottom: 18px;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
 }
 
 .loader-core {
   position: absolute;
-  inset: 22px;
+  inset: 20px;
   border-radius: 50%;
   background: radial-gradient(circle, #fff 0%, #38bdf8 55%, transparent 100%);
   box-shadow: 0 0 28px #38bdf8;
@@ -128,7 +146,7 @@ html, body {
 }
 
 .loader-text {
-  font-size: 16px;
+  font-size: 15px;
   letter-spacing: 2px;
   font-weight: 600;
   color: #e0f2fe;
@@ -138,6 +156,8 @@ html, body {
   margin-top: 8px;
   font-size: 12px;
   color: var(--text-sub);
+  padding: 0 24px;
+  text-align: center;
 }
 
 @keyframes spin {
@@ -152,10 +172,10 @@ html, body {
 /* Top HUD */
 .hud-top {
   position: fixed;
-  top: 16px;
+  top: calc(14px + var(--safe-top));
   left: 16px;
   right: 16px;
-  z-index: 20;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -168,9 +188,9 @@ html, body {
 }
 
 .brand-panel {
-  padding: 10px 16px;
+  padding: 9px 15px;
   border-radius: 14px;
-  min-width: 215px;
+  flex-shrink: 0;
 }
 
 .brand-title-row {
@@ -183,6 +203,7 @@ html, body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
   background: var(--accent-cyan);
   box-shadow: 0 0 12px var(--accent-cyan);
   animation: pulse 2s infinite;
@@ -191,20 +212,22 @@ html, body {
 .brand-panel h1 {
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
 }
 
 .brand-panel h1 span {
   background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .brand-stats {
   margin-top: 4px;
   font-size: 11px;
   color: var(--text-sub);
+  white-space: nowrap;
 }
 
 .brand-stats b {
@@ -221,11 +244,12 @@ html, body {
 .search-panel {
   position: relative;
   flex: 1;
+  min-width: 180px;
   max-width: 380px;
   display: flex;
   align-items: center;
   padding: 0 12px;
-  height: 42px;
+  height: 40px;
   border-radius: 999px;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -236,20 +260,21 @@ html, body {
 }
 
 .search-icon {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   color: var(--text-sub);
   flex-shrink: 0;
 }
 
 #galaxy-search {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
   color: var(--text-main);
   font-size: 13px;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 
 #galaxy-search::placeholder {
@@ -262,7 +287,8 @@ html, body {
   color: var(--text-sub);
   cursor: pointer;
   font-size: 13px;
-  padding: 4px;
+  padding: 4px 6px;
+  flex-shrink: 0;
 }
 
 .icon-btn:hover {
@@ -271,12 +297,12 @@ html, body {
 
 .search-dropdown {
   position: absolute;
-  top: 48px;
+  top: 46px;
   left: 0;
   right: 0;
   max-height: 310px;
   overflow-y: auto;
-  background: rgba(7, 13, 32, 0.94);
+  background: rgba(7, 13, 32, 0.96);
   border: 1px solid var(--glass-border);
   border-radius: 14px;
   padding: 6px;
@@ -287,7 +313,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border-radius: 9px;
   cursor: pointer;
   transition: background 0.15s;
@@ -328,19 +354,22 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .hud-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 40px;
-  padding: 0 13px;
+  padding: 0 12px;
   border-radius: 11px;
   color: var(--text-main);
   text-decoration: none;
   font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -348,6 +377,7 @@ html, body {
 .hud-btn svg {
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
 }
 
 .hud-btn:hover {
@@ -358,7 +388,7 @@ html, body {
 
 .hud-btn.active {
   border-color: rgba(56, 189, 248, 0.7);
-  background: rgba(56, 189, 248, 0.2);
+  background: rgba(56, 189, 248, 0.22);
   color: #e0f2fe;
 }
 
@@ -366,8 +396,8 @@ html, body {
 .category-dock {
   position: fixed;
   left: 16px;
-  top: 86px;
-  bottom: 84px;
+  top: 84px;
+  bottom: 82px;
   width: 196px;
   z-index: 15;
   border-radius: 16px;
@@ -388,9 +418,15 @@ html, body {
   border-bottom: 1px solid rgba(148, 169, 201, 0.16);
 }
 
+.dock-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .mini-toggle {
   font-size: 11px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid rgba(148, 169, 201, 0.3);
   background: transparent;
@@ -432,7 +468,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.02);
@@ -479,6 +515,7 @@ html, body {
   background: rgba(15, 23, 42, 0.7);
   padding: 1px 6px;
   border-radius: 999px;
+  flex-shrink: 0;
 }
 
 /* Hover Tooltip */
@@ -515,17 +552,17 @@ html, body {
 .detail-card {
   position: fixed;
   right: 16px;
-  top: 86px;
-  width: 340px;
-  max-height: calc(100vh - 170px);
+  top: 84px;
+  width: 332px;
+  max-height: calc(100dvh - 166px);
   overflow-y: auto;
-  z-index: 25;
+  z-index: 26;
   border-radius: 18px;
-  animation: slideIn 0.25s ease;
+  animation: slideIn 0.22s ease;
 }
 
 @keyframes slideIn {
-  from { opacity: 0; transform: translateX(18px); }
+  from { opacity: 0; transform: translateX(16px); }
   to { opacity: 1; transform: translateX(0); }
 }
 
@@ -534,14 +571,17 @@ html, body {
   top: 10px;
   right: 10px;
   z-index: 3;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(4, 10, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(4, 10, 26, 0.78);
   color: #e2e8f0;
   cursor: pointer;
   font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .detail-close:hover {
@@ -552,7 +592,7 @@ html, body {
 .detail-cover-wrap {
   position: relative;
   width: 100%;
-  height: 142px;
+  height: 136px;
   overflow: hidden;
   border-radius: 17px 17px 0 0;
 }
@@ -571,7 +611,7 @@ html, body {
 }
 
 .detail-body {
-  padding: 16px 18px 18px;
+  padding: 15px 17px 17px;
 }
 
 .detail-badges {
@@ -580,6 +620,7 @@ html, body {
   gap: 8px;
   margin-bottom: 8px;
   font-size: 11px;
+  padding-right: 28px;
 }
 
 .badge-cat {
@@ -594,15 +635,15 @@ html, body {
 }
 
 .detail-body h2 {
-  font-size: 16px;
+  font-size: 15.5px;
   line-height: 1.45;
   color: #fff;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
 }
 
 .detail-summary {
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 1.62;
   color: #b7c8e3;
   margin-bottom: 12px;
   user-select: text;
@@ -612,7 +653,7 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 14px;
+  margin-bottom: 13px;
 }
 
 .tag-chip {
@@ -634,7 +675,7 @@ html, body {
 .detail-related {
   border-top: 1px solid rgba(148, 169, 201, 0.16);
   padding-top: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 13px;
 }
 
 .related-title {
@@ -710,6 +751,7 @@ html, body {
   color: #e2e8f0;
   font-size: 12.5px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-outline:hover {
@@ -722,9 +764,9 @@ html, body {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(14px + var(--safe-bottom));
   z-index: 20;
-  height: 54px;
+  height: 52px;
   padding: 0 16px;
   border-radius: 15px;
   display: flex;
@@ -760,7 +802,8 @@ html, body {
 .timeline-info {
   display: flex;
   flex-direction: column;
-  min-width: 96px;
+  min-width: 92px;
+  flex-shrink: 0;
 }
 
 .timeline-label {
@@ -774,10 +817,12 @@ html, body {
   font-weight: 600;
   color: #bae6fd;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 #timeline-slider {
   flex: 1;
+  min-width: 0;
   -webkit-appearance: none;
   appearance: none;
   height: 5px;
@@ -789,8 +834,8 @@ html, body {
 
 #timeline-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #e0f2fe;
   border: 2px solid var(--accent-cyan);
@@ -802,57 +847,228 @@ html, body {
   font-size: 12px;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
-  min-width: 54px;
+  min-width: 52px;
   text-align: right;
+  flex-shrink: 0;
 }
 
-.controls-hint {
-  font-size: 11px;
-  color: var(--text-sub);
-  border-left: 1px solid rgba(148, 169, 201, 0.22);
-  padding-left: 14px;
-  white-space: nowrap;
-}
-
-/* Mobile Responsive */
-@media (max-width: 900px) {
-  .hud-top {
-    flex-wrap: wrap;
-    top: 10px;
-    left: 10px;
-    right: 10px;
-  }
-  .brand-panel {
-    min-width: auto;
-    padding: 8px 12px;
-  }
-  .search-panel {
-    order: 3;
-    max-width: none;
-    flex-basis: 100%;
-    height: 38px;
-  }
+/* Medium Desktop Refinement */
+@media (max-width: 1180px) and (min-width: 901px) {
   .hud-btn span {
     display: none;
   }
+  .hud-btn {
+    width: 40px;
+    padding: 0;
+  }
   .category-dock {
+    width: 180px;
+  }
+  .detail-card {
+    width: 306px;
+  }
+}
+
+/* Mobile Responsive — 极简顶栏 + 图标触发搜索/分类抽屉 */
+@media (max-width: 900px) {
+  .mobile-only {
+    display: inline-flex !important;
+  }
+  .desktop-only {
+    display: none !important;
+  }
+
+  .hud-top {
+    top: calc(10px + var(--safe-top));
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+
+  .brand-panel {
+    padding: 7px 11px;
+    border-radius: 12px;
+  }
+
+  .brand-panel h1 {
+    font-size: 13.5px;
+    letter-spacing: 0.4px;
+  }
+
+  .brand-en,
+  .brand-stats {
     display: none;
   }
+
+  .action-group {
+    gap: 6px;
+  }
+
+  .hud-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  .hud-btn span {
+    display: none;
+  }
+
+  /* 移动端搜索栏：点击搜索图标后作为顶部悬浮层展开 */
+  .search-panel {
+    display: none;
+    position: fixed;
+    top: calc(10px + var(--safe-top));
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    min-width: 0;
+    height: 42px;
+    z-index: 35;
+    border-radius: 12px;
+    background: rgba(7, 13, 32, 0.94);
+  }
+
+  .search-panel.mobile-open {
+    display: flex;
+  }
+
+  #search-close-mobile {
+    font-size: 12px;
+    color: var(--accent-cyan);
+    padding: 4px 6px;
+  }
+
+  .search-dropdown {
+    top: 48px;
+    max-height: 50dvh;
+  }
+
+  /* 移动端分类抽屉：从底部优雅滑出 */
+  .category-dock {
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: calc(10px + var(--safe-bottom));
+    width: auto;
+    max-height: 62dvh;
+    z-index: 30;
+    border-radius: 18px;
+    padding: 14px;
+    background: rgba(8, 15, 36, 0.94);
+    transform: translateY(calc(100% + 24px));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+
+  .category-dock.mobile-open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .category-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .cat-pill {
+    padding: 9px 10px;
+  }
+
+  /* 悬停提示卡在触屏端禁用 */
+  .hover-tooltip {
+    display: none !important;
+  }
+
+  /* 详情卡片：紧贴底部时间轴上方 */
   .detail-card {
     left: 10px;
     right: 10px;
     top: auto;
-    bottom: 76px;
+    bottom: calc(68px + var(--safe-bottom));
     width: auto;
-    max-height: 52vh;
+    max-height: 55dvh;
+    border-radius: 16px;
+    background: rgba(8, 15, 36, 0.94);
+    animation: slideUp 0.22s ease;
   }
-  .controls-hint {
-    display: none;
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
   }
+
+  .detail-cover-wrap {
+    height: 108px;
+  }
+
+  .detail-body {
+    padding: 13px 14px 14px;
+  }
+
+  /* 底部精简时间轴 */
   .timeline-bar {
     left: 10px;
     right: 10px;
-    bottom: 10px;
+    bottom: calc(10px + var(--safe-bottom));
+    height: 48px;
+    padding: 0 12px;
     gap: 10px;
+    border-radius: 13px;
+  }
+
+  .play-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .play-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .timeline-info {
+    min-width: auto;
+  }
+
+  .timeline-label {
+    display: none;
+  }
+
+  .timeline-date {
+    font-size: 11.5px;
+  }
+
+  .timeline-count {
+    font-size: 11px;
+    min-width: 38px;
+  }
+
+  .nebula-label {
+    font-size: 10px;
+    padding: 2px 7px;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand-panel {
+    padding: 6px 9px;
+  }
+  .brand-panel h1 {
+    font-size: 12.5px;
+  }
+  .hud-btn {
+    width: 33px;
+    height: 33px;
+  }
+  .action-group {
+    gap: 5px;
+  }
+  .category-list {
+    grid-template-columns: 1fr;
   }
 }

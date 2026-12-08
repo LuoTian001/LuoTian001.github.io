@@ -2,37 +2,45 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>声景视觉实验室 · 洛天的小窝</title>
   <meta name="description" content="纯前端 WebAudio 声景视觉实验室：支持 3D 音频山脉、星环粒子流体、多模式全息波形频谱瀑布，内置多风格合成器、本地音乐与麦克风实时交互。">
   <link rel="icon" href="/img/core/fav.ico">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
   <!-- 主渲染画布 -->
   <canvas id="stage-canvas"></canvas>
 
+  <!-- 全息波形频谱手动拖拽分界线（仅在模式 3 显示） -->
+  <div id="waterfall-splitter" class="waterfall-splitter hidden" role="separator" aria-orientation="horizontal" aria-label="调整频谱与瀑布占比">
+    <div class="splitter-line"></div>
+    <div class="splitter-handle" title="上下拖拽调整画面比例，双击复位">
+      <span class="splitter-grip"></span>
+      <span class="splitter-ratio-badge" id="splitter-ratio-badge">40%</span>
+    </div>
+  </div>
+
+  <!-- 移动端调音抽屉遮罩 -->
+  <div id="mixer-backdrop" class="mixer-backdrop hidden"></div>
+
   <!-- 拖拽音频提示遮罩 -->
   <div id="drop-overlay" class="drop-overlay hidden">
     <div class="drop-box">
       <div class="drop-icon">🎵</div>
-      <p>松开即可加载音频并启动实时可视化</p>
-      <span>支持 MP3 / WAV / FLAC / OGG · 全程本地浏览器解析，不上传服务器</span>
+      <p>松开加载本地音频</p>
+      <span>支持 MP3 / WAV / FLAC / OGG</span>
     </div>
   </div>
 
   <!-- 首次进入唤醒引导（遵守浏览器 AudioContext 手势策略） -->
   <div id="start-overlay" class="start-overlay">
     <div class="start-card glass">
-      <div class="start-badge">WEB AUDIO · REALTIME DSP · 60 FPS</div>
       <h1>声景视觉实验室</h1>
-      <p class="start-desc">
-        3D 音频山脉 · 星环粒子流体 · 全息波形频谱瀑布<br>
-        内置实时合成器引擎，亦支持拖拽本地音乐或开启麦克风声控。
-      </p>
+      <p class="start-desc">3D 音频山脉 · 星环粒子流体 · 全息波形频谱</p>
       <div class="start-actions">
         <button type="button" id="btn-launch-synth" class="btn-primary-glow">
-          <span>▶ 唤醒内置合成器开演</span>
+          <span>▶ 启动内置合成器</span>
         </button>
         <button type="button" id="btn-launch-file" class="btn-ghost">
           <span>📁 选择本地音乐</span>
@@ -43,68 +51,94 @@
       </div>
       <div class="start-footer">
         <a href="/">← 返回洛天的小窝</a>
-        <span>纯前端 0 后端负载 · 推荐佩戴耳机体验</span>
       </div>
     </div>
   </div>
 
-  <!-- 顶部 HUD -->
-  <header class="hud-top" id="hud-top">
-    <div class="hud-brand glass">
-      <div class="beat-led" id="beat-led"></div>
-      <div class="brand-info">
-        <div class="brand-title">SOUNDSCAPE <span>LAB</span></div>
-        <div class="telemetry-row">
-          <span class="tel-item">PEAK <b id="tel-freq" class="tel-val tel-hz">0</b> Hz</span>
-          <span class="tel-item">LVL <b id="tel-db" class="tel-val tel-db">-∞</b> dB</span>
-          <span class="tel-item"><b id="tel-fps" class="tel-val tel-fps">60</b> FPS</span>
+  <!-- 顶部 HUD 容器（自然流式垂直排布，彻底杜绝模式栏与样式栏重叠） -->
+  <div class="hud-top-wrap" id="hud-top-wrap">
+    <header class="hud-top" id="hud-top">
+      <div class="hud-brand glass">
+        <div class="beat-led" id="beat-led"></div>
+        <div class="brand-info">
+          <div class="brand-title">SOUNDSCAPE <span>LAB</span></div>
+          <div class="telemetry-row">
+            <span class="tel-item">PEAK <b id="tel-freq" class="tel-val tel-hz">0</b> Hz</span>
+            <span class="tel-item">LVL <b id="tel-db" class="tel-val tel-db">-∞</b> dB</span>
+            <span class="tel-item"><b id="tel-fps" class="tel-val tel-fps">60</b> FPS</span>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- 视觉引擎切换胶囊（桌面端绝对居中锁定，永不跳动） -->
-    <nav class="mode-tabs glass" id="mode-tabs">
-      <button type="button" class="mode-tab active" data-mode="terrain">
-        <span class="tab-key">1</span> 3D 音频山脉
-      </button>
-      <button type="button" class="mode-tab" data-mode="orbital">
-        <span class="tab-key">2</span> 星环粒子流体
-      </button>
-      <button type="button" class="mode-tab" data-mode="waterfall">
-        <span class="tab-key">3</span> 全息波形频谱
-      </button>
-    </nav>
+      <!-- 视觉引擎切换胶囊（桌面端保留 1/2/3 快捷键标识，移动端等宽分段切换） -->
+      <nav class="mode-tabs glass" id="mode-tabs">
+        <button type="button" class="mode-tab active" data-mode="terrain">
+          <span class="tab-key">1</span><span>3D 音频山脉</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="orbital">
+          <span class="tab-key">2</span><span>星环粒子流体</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="waterfall">
+          <span class="tab-key">3</span><span>全息波形频谱</span>
+        </button>
+      </nav>
 
-    <div class="hud-actions">
-      <a href="/" class="hud-btn glass" title="返回博客主页">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        <span>返回小窝</span>
-      </a>
-      <button type="button" id="btn-zen" class="hud-btn glass" title="纯享隐藏界面 (H)">
-        <span>纯享 (H)</span>
-      </button>
-      <button type="button" id="btn-fullscreen" class="hud-btn glass" title="全屏 (F)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-      </button>
-    </div>
-  </header>
+      <div class="hud-actions">
+        <a href="/" class="hud-btn glass" title="返回博客主页">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <span>返回小窝</span>
+        </a>
+        <button type="button" id="btn-zen" class="hud-btn glass" title="纯享模式 (H)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          <span>纯享</span>
+        </button>
+        <button type="button" id="btn-fullscreen" class="hud-btn glass desktop-only" title="全屏 (F)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+      </div>
+    </header>
 
-  <!-- 隐藏 UI 后的极简恢复提示 -->
-  <button type="button" id="btn-exit-zen" class="zen-restore glass hidden">按 H 或点击恢复控制面板</button>
-
-  <!-- 全息波形频谱显示样式切换栏（仅在模式 3 显示） -->
-  <div id="spectrum-style-bar" class="spectrum-style-bar glass hidden">
-    <span class="style-bar-label">频谱样式 (V)</span>
-    <div class="style-pills" id="spectrum-style-pills">
-      <button type="button" class="style-pill active" data-style="wave">平滑波形</button>
-      <button type="button" class="style-pill" data-style="step">阶梯</button>
-      <button type="button" class="style-pill" data-style="segments">段落柱</button>
-      <button type="button" class="style-pill" data-style="mirror">对称声纹</button>
+    <!-- 全息波形频谱显示样式切换栏（仅在模式 3 显示） -->
+    <div id="spectrum-style-bar" class="spectrum-style-bar glass hidden">
+      <div class="style-pills" id="spectrum-style-pills">
+        <button type="button" class="style-pill active" data-style="wave">平滑波形</button>
+        <button type="button" class="style-pill" data-style="step">阶梯</button>
+        <button type="button" class="style-pill" data-style="segments">段落柱</button>
+        <button type="button" class="style-pill" data-style="mirror">对称声纹</button>
+      </div>
     </div>
   </div>
 
-  <!-- 底部控制台 -->
+  <!-- 隐藏 UI 后的极简恢复按钮 -->
+  <button type="button" id="btn-exit-zen" class="zen-restore glass hidden">恢复面板</button>
+
+  <!-- 移动端常驻极简底栏（仅播放控制 + 展开调音抽屉） -->
+  <div class="mobile-dock-bar glass" id="mobile-dock-bar">
+    <div class="mobile-dock-left">
+      <button type="button" id="btn-mobile-play" class="circle-play" title="播放 / 暂停">❚❚</button>
+      <div class="mobile-status-wrap">
+        <span class="mobile-source-tag" id="mobile-source-tag">合成器</span>
+        <span class="mobile-status-text" id="mobile-status-text">Cyber Synthwave</span>
+      </div>
+    </div>
+    <button type="button" id="btn-mobile-mixer" class="mobile-mixer-btn" title="展开/收起调音面板">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+        <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+        <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+        <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+      </svg>
+      <span>调音</span>
+    </button>
+  </div>
+
+  <!-- 底部控制台（桌面端常驻横栏，移动端作为可折叠调音抽屉） -->
   <footer class="control-dock glass" id="control-dock">
+    <div class="drawer-header mobile-only-flex">
+      <span>调音面板</span>
+      <button type="button" id="btn-mixer-close" class="drawer-close-btn" title="收起调音面板">✕</button>
+    </div>
+
     <!-- 音源切换 -->
     <div class="dock-section source-section">
       <div class="source-pills">
@@ -121,15 +155,15 @@
           <option value="pulse">Neon Pulse EDM · 128 BPM</option>
           <option value="ambient">Starlight Ambient · 82 BPM</option>
         </select>
-        <button type="button" id="btn-play-toggle" class="circle-play" title="播放 / 暂停 (Space)">❚❚</button>
+        <button type="button" id="btn-play-toggle" class="circle-play" title="播放 / 暂停">❚❚</button>
       </div>
 
       <!-- 本地文件播放器 -->
       <div class="sub-controls hidden" id="file-sub">
-        <button type="button" id="btn-pick-file" class="mini-btn">换歌</button>
+        <button type="button" id="btn-pick-file" class="mini-btn">选歌</button>
         <button type="button" id="btn-file-play" class="circle-play">▶</button>
         <div class="track-wrap">
-          <div class="track-name" id="track-name">拖拽音频到画面或点击选歌</div>
+          <div class="track-name" id="track-name">选择本地音频</div>
           <input type="range" id="track-seek" min="0" max="100" value="0" step="0.1">
         </div>
       </div>
@@ -163,6 +197,7 @@
 
     <!-- 色彩主题 -->
     <div class="dock-section palette-section">
+      <span class="palette-label mobile-only-inline">主题配色</span>
       <div class="palette-dots" id="palette-dots" title="切换配色方案">
         <button type="button" class="pal-dot active" data-palette="cyber" style="background:linear-gradient(135deg,#38bdf8,#c084fc)" title="赛博青紫"></button>
         <button type="button" class="pal-dot" data-palette="sunset" style="background:linear-gradient(135deg,#fb7185,#facc15)" title="落日霓虹"></button>
@@ -172,6 +207,6 @@
     </div>
   </footer>
 
-  <script src="./script.js?v=2"></script>
+  <script src="./script.js?v=3"></script>
 </body>
 </html>
