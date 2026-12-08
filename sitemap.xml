@@ -569,6 +569,13 @@
 
   
   <url>
+    <loc>https://luotian.cyou/tags/%E5%AD%97%E7%AC%A6%E4%B8%B2/</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.2</priority>
+  </url>
+  
+  <url>
     <loc>https://luotian.cyou/tags/hexo/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
@@ -577,13 +584,6 @@
   
   <url>
     <loc>https://luotian.cyou/tags/MMLab/</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.2</priority>
-  </url>
-  
-  <url>
-    <loc>https://luotian.cyou/tags/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
@@ -625,7 +625,7 @@
   </url>
   
   <url>
-    <loc>https://luotian.cyou/tags/%E5%AD%97%E7%AC%A6%E4%B8%B2/</loc>
+    <loc>https://luotian.cyou/tags/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
@@ -709,7 +709,7 @@
   </url>
   
   <url>
-    <loc>https://luotian.cyou/tags/OpenCV/</loc>
+    <loc>https://luotian.cyou/tags/Twikoo/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
@@ -717,6 +717,13 @@
   
   <url>
     <loc>https://luotian.cyou/tags/conda/</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.2</priority>
+  </url>
+  
+  <url>
+    <loc>https://luotian.cyou/tags/OpenCV/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
@@ -737,14 +744,14 @@
   </url>
   
   <url>
-    <loc>https://luotian.cyou/tags/%E5%93%88%E5%B8%8C%E8%A1%A8/</loc>
+    <loc>https://luotian.cyou/tags/%E9%93%BE%E8%A1%A8/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
   </url>
   
   <url>
-    <loc>https://luotian.cyou/tags/%E9%93%BE%E8%A1%A8/</loc>
+    <loc>https://luotian.cyou/tags/%E5%93%88%E5%B8%8C%E8%A1%A8/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
@@ -774,6 +781,13 @@
   </url>
   
   <url>
+    <loc>https://luotian.cyou/categories/%E7%AE%97%E6%B3%95/</loc>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.2</priority>
+  </url>
+  
+  <url>
     <loc>https://luotian.cyou/categories/hexo%E5%8D%9A%E5%AE%A2/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
@@ -795,13 +809,6 @@
   </url>
   
   <url>
-    <loc>https://luotian.cyou/categories/%E7%AE%97%E6%B3%95/</loc>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.2</priority>
-  </url>
-  
-  <url>
     <loc>https://luotian.cyou/categories/%E5%90%8E%E7%AB%AF%E9%83%A8%E7%BD%B2/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
@@ -816,14 +823,14 @@
   </url>
   
   <url>
-    <loc>https://luotian.cyou/categories/%E8%AF%BE%E7%A8%8B%E4%BD%9C%E4%B8%9A/</loc>
+    <loc>https://luotian.cyou/categories/%E6%8A%80%E6%9C%AF%E9%9A%8F%E7%AC%94/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
   </url>
   
   <url>
-    <loc>https://luotian.cyou/categories/%E6%8A%80%E6%9C%AF%E9%9A%8F%E7%AC%94/</loc>
+    <loc>https://luotian.cyou/categories/%E8%AF%BE%E7%A8%8B%E4%BD%9C%E4%B8%9A/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>

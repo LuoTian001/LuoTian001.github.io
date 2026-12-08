@@ -10,7 +10,7 @@
   <rights>All rights reserved 2026, Luo Tian</rights>
   <subtitle>欢迎来到洛天的小窝！这里是Luo Tian。希望你能在这里找到有趣的内容！</subtitle>
   <title>洛天的小窝</title>
-  <updated>2026-12-08T06:47:57.845Z</updated>
+  <updated>2026-12-08T08:54:06.862Z</updated>
   <entry>
     <author>
       <name>Luo Tian</name>
@@ -21,12 +21,13 @@
     <category term="Resend" scheme="https://luotian.cyou/tags/Resend/"/>
     <category term="个人邮箱" scheme="https://luotian.cyou/tags/%E4%B8%AA%E4%BA%BA%E9%82%AE%E7%AE%B1/"/>
     <category term="Nginx" scheme="https://luotian.cyou/tags/Nginx/"/>
+    <category term="Twikoo" scheme="https://luotian.cyou/tags/Twikoo/"/>
     <id>https://luotian.cyou/post/Self-Hosted-Mox-Mail-Server.html</id>
     <link href="https://luotian.cyou/post/Self-Hosted-Mox-Mail-Server.html"/>
     <published>2026-12-08T05:15:00.000Z</published>
-    <summary>面向低配云服务器的自建个人域名邮箱通用指南，基于 Mox 与 Resend 实现收发分离架构，覆盖端口放行、firewalld 排查、DNS 配置、Nginx 反代、systemd 特权分离与 mail-tester 送达率优化。</summary>
-    <title>低配云服务器自建个人域名邮箱实战：Mox 搭配 Resend 中继方案</title>
-    <updated>2026-12-08T06:47:57.845Z</updated>
+    <summary>面向低配云服务器的自建个人域名邮箱通用指南，基于 Mox 与 Resend 实现收发分离架构，涵盖端口放行、DNS 配置、Nginx 反代、systemd 托管、送达率优化及 Twikoo 评论通知接入。</summary>
+    <title>云服务器自建轻量级个人域名邮箱实战：Mox 搭配 Resend 中继方案</title>
+    <updated>2026-12-08T08:54:06.862Z</updated>
   </entry>
   <entry>
     <author>
