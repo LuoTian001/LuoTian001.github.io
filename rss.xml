@@ -10,7 +10,7 @@
   <rights>All rights reserved 2026, Luo Tian</rights>
   <subtitle>欢迎来到洛天的小窝！这里是Luo Tian。希望你能在这里找到有趣的内容！</subtitle>
   <title>洛天的小窝</title>
-  <updated>2026-12-15T07:03:42.324Z</updated>
+  <updated>2026-12-15T07:15:20.326Z</updated>
   <entry>
     <author>
       <name>Luo Tian</name>
@@ -28,7 +28,7 @@
     <published>2026-12-15T05:50:00.000Z</published>
     <summary>基于 TailRemote 与 Tailscale 的无中继远程桌面部署与调优指南，涵盖 Agent 一键安装、安装包校验、MagicDNS 与 HTTPS 证书配置、本地代理绕过、路由器 IPv6/UPnP 打洞优化及自建私有 DERP 参考方案。</summary>
     <title>开源轻量远程桌面部署指南：TailRemote + Tailscale 公网 P2P 直连与优化</title>
-    <updated>2026-12-15T07:03:42.324Z</updated>
+    <updated>2026-12-15T07:15:20.326Z</updated>
   </entry>
   <entry>
     <author>
