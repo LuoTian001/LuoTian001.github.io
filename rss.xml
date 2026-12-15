@@ -10,7 +10,26 @@
   <rights>All rights reserved 2026, Luo Tian</rights>
   <subtitle>欢迎来到洛天的小窝！这里是Luo Tian。希望你能在这里找到有趣的内容！</subtitle>
   <title>洛天的小窝</title>
-  <updated>2026-12-08T08:54:06.862Z</updated>
+  <updated>2026-12-15T07:03:42.324Z</updated>
+  <entry>
+    <author>
+      <name>Luo Tian</name>
+    </author>
+    <category term="网络运维" scheme="https://luotian.cyou/categories/%E7%BD%91%E7%BB%9C%E8%BF%90%E7%BB%B4/"/>
+    <category term="TailRemote" scheme="https://luotian.cyou/tags/TailRemote/"/>
+    <category term="Tailscale" scheme="https://luotian.cyou/tags/Tailscale/"/>
+    <category term="远程桌面" scheme="https://luotian.cyou/tags/%E8%BF%9C%E7%A8%8B%E6%A1%8C%E9%9D%A2/"/>
+    <category term="P2P" scheme="https://luotian.cyou/tags/P2P/"/>
+    <category term="DERP" scheme="https://luotian.cyou/tags/DERP/"/>
+    <category term="内网穿透" scheme="https://luotian.cyou/tags/%E5%86%85%E7%BD%91%E7%A9%BF%E9%80%8F/"/>
+    <category term="网络排障" scheme="https://luotian.cyou/tags/%E7%BD%91%E7%BB%9C%E6%8E%92%E9%9A%9C/"/>
+    <id>https://luotian.cyou/post/TailRemote-P2P-Guide.html</id>
+    <link href="https://luotian.cyou/post/TailRemote-P2P-Guide.html"/>
+    <published>2026-12-15T05:50:00.000Z</published>
+    <summary>基于 TailRemote 与 Tailscale 的无中继远程桌面部署与调优指南，涵盖 Agent 一键安装、安装包校验、MagicDNS 与 HTTPS 证书配置、本地代理绕过、路由器 IPv6/UPnP 打洞优化及自建私有 DERP 参考方案。</summary>
+    <title>开源轻量远程桌面部署指南：TailRemote + Tailscale 公网 P2P 直连与优化</title>
+    <updated>2026-12-15T07:03:42.324Z</updated>
+  </entry>
   <entry>
     <author>
       <name>Luo Tian</name>
@@ -51,10 +70,10 @@
       <name>Luo Tian</name>
     </author>
     <category term="环境配置" scheme="https://luotian.cyou/categories/%E7%8E%AF%E5%A2%83%E9%85%8D%E7%BD%AE/"/>
-    <category term="环境配置" scheme="https://luotian.cyou/tags/%E7%8E%AF%E5%A2%83%E9%85%8D%E7%BD%AE/"/>
     <category term="MATLAB" scheme="https://luotian.cyou/tags/MATLAB/"/>
     <category term="Ubuntu" scheme="https://luotian.cyou/tags/Ubuntu/"/>
     <category term="Linux" scheme="https://luotian.cyou/tags/Linux/"/>
+    <category term="环境配置" scheme="https://luotian.cyou/tags/%E7%8E%AF%E5%A2%83%E9%85%8D%E7%BD%AE/"/>
     <category term="GPU" scheme="https://luotian.cyou/tags/GPU/"/>
     <id>https://luotian.cyou/post/MATLAB-R2026b-Linux.html</id>
     <link href="https://luotian.cyou/post/MATLAB-R2026b-Linux.html"/>
@@ -280,17 +299,5 @@
     <summary>超低资源消耗、响应速度极快且完全离线的翻译服务部署教程。无需显卡，单核 CPU 即可跑满的无限免费翻译方案。</summary>
     <title>hexo 服务器部署 MTranServer 离线翻译引擎</title>
     <updated>2026-03-02T07:32:15.701Z</updated>
-  </entry>
-  <entry>
-    <author>
-      <name>Luo Tian</name>
-    </author>
-    <category term="课程答案" scheme="https://luotian.cyou/categories/%E8%AF%BE%E7%A8%8B%E7%AD%94%E6%A1%88/"/>
-    <id>https://luotian.cyou/post/AI-secu-and-ethi.html</id>
-    <link href="https://luotian.cyou/post/AI-secu-and-ethi.html"/>
-    <published>2026-01-14T11:54:10.000Z</published>
-    <summary>西电雨课堂人工智能安全与伦理答案，包含章节练习题和期末考试题，供学习交流使用。</summary>
-    <title>西电-北航-人工智能安全与伦理答案</title>
-    <updated>2026-02-27T14:12:53.200Z</updated>
   </entry>
 </feed>
